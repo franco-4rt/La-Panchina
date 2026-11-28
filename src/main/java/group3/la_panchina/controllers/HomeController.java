@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import group3.la_panchina.models.MenuItemModel;
 import group3.la_panchina.models.MenuItemModel.MenuType;
 import group3.la_panchina.models.User;
+import group3.la_panchina.repositories.AnnouncementRepository;
 import group3.la_panchina.repositories.MenuItemRepository;
 import jakarta.servlet.http.HttpSession;
 
@@ -22,12 +23,16 @@ public class HomeController {
 
     private final MenuItemRepository repo;
 
-    public HomeController(MenuItemRepository repository) {
+    private final AnnouncementRepository announcementRepo;
+
+    public HomeController(MenuItemRepository repository, AnnouncementRepository announcementRepo) {
         this.repo = repository;
+        this.announcementRepo = announcementRepo;
     }
-    
+
     @GetMapping("/")
-    public String index() {
+    public String index(Model model) {
+        model.addAttribute("announcement", announcementRepo.findFirstByOrderByCreatedAtDesc().orElse(null));
         return "index";
     }
 
