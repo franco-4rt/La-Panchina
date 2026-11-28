@@ -23,6 +23,7 @@ import group3.la_panchina.controllers.HomeController;
 import group3.la_panchina.models.MenuItemModel;
 import group3.la_panchina.models.MenuItemModel.MenuType;
 import group3.la_panchina.models.User;
+import group3.la_panchina.repositories.AnnouncementRepository;
 import group3.la_panchina.repositories.MenuItemRepository;
 
 @WebMvcTest(HomeController.class)
@@ -33,6 +34,9 @@ class HomeControllerTest {
 
     @MockitoBean
     private MenuItemRepository repo;
+
+    @MockitoBean
+    AnnouncementRepository announcementRepository;
 
     @Test
     void testHomePageReturns200AndRendersIndexView() throws Exception {

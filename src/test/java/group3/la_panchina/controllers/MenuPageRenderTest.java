@@ -19,6 +19,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import group3.la_panchina.models.MenuItemModel;
 import group3.la_panchina.models.MenuItemModel.MenuType;
+import group3.la_panchina.repositories.AnnouncementRepository;
 import group3.la_panchina.repositories.MenuItemRepository;
 
 @WebMvcTest(HomeController.class)
@@ -29,6 +30,9 @@ class MenuPageRenderTest {
 
     @MockitoBean
     private MenuItemRepository repo;
+
+    @MockitoBean
+    AnnouncementRepository announcementRepository;
 
     private MenuItemModel item(String category, String name, MenuType type, String icons) {
         MenuItemModel m = new MenuItemModel(category, "desc", name, 10, type);
