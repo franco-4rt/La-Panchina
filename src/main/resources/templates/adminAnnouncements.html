@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Announcements | La Panchina Admin</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+<body>
+    <header th:replace="~{index :: navbar}"></header>
+
+    <main class="section">
+        <div class="container admin-form-wrap">
+            <h1>Announcements</h1>
+
+            <form th:action="@{/admin/announcements}" th:object="${announcement}" method="post" class="admin-form">
+                <label>New announcement
+                    <textarea rows="3" maxlength="280" th:field="*{message}"></textarea>
+                </label>
+                <p class="field-error" th:if="${#fields.hasErrors('message')}" th:errors="*{message}"></p>
+                <button type="submit" class="btn btn-primary">Post</button>
+            </form>
+
+            <ul class="announcement-admin-list">
+                <li th:each="a : ${announcements}">
+                    <p th:text="${a.message}">Message</p>
+                    <small th:text="${#temporals.format(a.createdAt, 'MMM d, yyyy HH:mm')}">Date</small>
+                    <form th:action="@{/admin/announcements/delete/{id}(id=${a.id})}" method="post"
+                        onsubmit="return confirm('Delete this announcement?');">
+                        <button type="submit" class="btn btn-secondary">Delete</button>
+                    </form>
+                </li>
+            </ul>
+        </div>
+    </main>
+
+    <footer th:replace="~{index :: footer}"></footer>
+</body>
+</html>
