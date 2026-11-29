@@ -13,4 +13,5 @@ public interface ReviewReactionRepository extends JpaRepository<ReviewReaction, 
     //Answers the question: How many lIKE/DISLIKE a Review
     Optional<ReviewReaction> findByReviewAndReviewUser(Review review, User reviewUser);
     //Allows to easily find a specific reaction for a review from a specific User
+    void deleteByReview(Review review);
 }

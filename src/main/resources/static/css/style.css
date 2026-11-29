@@ -690,3 +690,30 @@ html { scroll-behavior: smooth; }
 .reaction-button.reaction-selected:hover {
   color: var(--color-olive-hover);
 }
+/*Buttons in create and edit reviews*/
+.form-buttons {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    align-items: center;
+}
+
+/*Comment box style*/
+textarea {
+    width: 100%;
+    min-height: 120px;
+    padding: 12px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    background-color: var(--color-surface);
+    color: var(--color-text);
+    font-family: var(--font-sans);
+    font-size: 1rem;
+    resize: vertical;
+    box-sizing: border-box;
+}
+
+textarea:focus {
+    outline: none;
+    border-color: var(--color-olive);
+}

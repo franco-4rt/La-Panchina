@@ -68,6 +68,20 @@ public class ReviewController{
             case "ratingDesc":
                 reviews = reviewRepo.findAll(Sort.by(Sort.Direction.DESC, "rating"));
                 break;
+            case "relevanceDesc":
+                reviews = reviewRepo.findAll();
+                reviews.sort((r1, r2) -> {
+                    long likes1 = reactionRepo.countByReviewAndReaction(
+                        r1, ReviewReaction.ReactionType.LIKE
+                    );
+
+                    long likes2 = reactionRepo.countByReviewAndReaction(
+                        r2, ReviewReaction.ReactionType.LIKE
+                    );
+
+                    return Long.compare(likes2, likes1);
+                });
+                break;    
         }
 
     //Like/Dislike section
