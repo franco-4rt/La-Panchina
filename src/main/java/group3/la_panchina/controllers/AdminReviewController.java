@@ -25,6 +25,7 @@ import jakarta.servlet.http.HttpSession;
 import jakarta.transaction.Transactional;
 
 
+
 @Controller
 public class AdminReviewController {
 
@@ -54,24 +55,33 @@ public class AdminReviewController {
         switch(sort){
             case "none":
             default:
-                reviews = reviewRepo.findAll();
+                reviews = reviewRepo.findAll(Sort.by(Sort.Order.desc("pinned")));
                 sort = "none";//safety measure in case the sort changes back to none(avoid possible errors)
                 break;
             case "timeAsc":
-                reviews = reviewRepo.findAll(Sort.by(Sort.Direction.ASC, "updatedAt"));
+                reviews = reviewRepo.findAll(Sort.by(Sort.Order.desc("pinned"),Sort.Order.asc("updatedAt")));
                 break;
             case "timeDesc":
-                reviews = reviewRepo.findAll(Sort.by(Sort.Direction.DESC, "updatedAt"));
+                reviews = reviewRepo.findAll(Sort.by(Sort.Order.desc("pinned"),Sort.Order.desc( "updatedAt")));
                 break;
             case "ratingAsc":
-                reviews = reviewRepo.findAll(Sort.by(Sort.Direction.ASC, "rating"));
+                reviews = reviewRepo.findAll(Sort.by(Sort.Order.desc("pinned"),Sort.Order.asc( "rating")));
                 break;
             case "ratingDesc":
-                reviews = reviewRepo.findAll(Sort.by(Sort.Direction.DESC, "rating"));
+                reviews = reviewRepo.findAll(Sort.by(Sort.Order.desc("pinned"), Sort.Order.desc("updatedAt")));
                 break;
             case "relevanceDesc":
                 reviews = reviewRepo.findAll();
                 reviews.sort((r1, r2) -> {
+                    // Pinned reviews always come first
+                    int pinnedComparison =
+                        Boolean.compare(r2.isPinned(), r1.isPinned());
+
+                    if (pinnedComparison != 0) {
+                        return pinnedComparison;
+                    }
+
+                    // sort by likes
                     long likes1 = reactionRepo.countByReviewAndReaction(
                         r1, ReviewReaction.ReactionType.LIKE
                     );
@@ -82,7 +92,7 @@ public class AdminReviewController {
 
                     return Long.compare(likes2, likes1);
                 });
-                break;
+                break; 
         }
 
 
@@ -203,5 +213,29 @@ public class AdminReviewController {
 
         return "redirect:/admin/reviews";
     }
-    
+
+    @PostMapping("/admin/reviews/{rid}/pin")
+    public String pinReview(@PathVariable Long rid, HttpSession session, HttpServletResponse response) {
+        User user = (User) session.getAttribute("session_user");
+
+        // Only administrators can pin/unpin reviews
+        if (user == null || !"ADMIN".equalsIgnoreCase(user.getRole())) {
+            return "redirect:/login";
+        }
+
+        // Prevent caching of pages (from professor)
+        response.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
+        response.setHeader("Pragma", "no-cache");
+        response.setHeader("Expires", "0");
+
+        Review review = reviewRepo.findById(rid)
+            .orElseThrow(() ->
+                new ResponseStatusException(HttpStatus.NOT_FOUND, "Review not found")
+            );
+
+        review.setPinned(!review.isPinned()); //toggle the pinned status(if true->false,false->true)
+        reviewRepo.save(review);
+        return "redirect:/admin/reviews";
+    }
+
 }

@@ -53,24 +53,33 @@ public class ReviewController{
         switch(sort){
             case "none":
             default:
-                reviews = reviewRepo.findAll();
+                reviews = reviewRepo.findAll(Sort.by(Sort.Order.desc("pinned")));
                 sort = "none";//safety measure in case the sort changes back to none(avoid possible errors)
                 break;
             case "timeAsc":
-                reviews = reviewRepo.findAll(Sort.by(Sort.Direction.ASC, "updatedAt"));
+                reviews = reviewRepo.findAll(Sort.by(Sort.Order.desc("pinned"),Sort.Order.asc("updatedAt")));
                 break;
             case "timeDesc":
-                reviews = reviewRepo.findAll(Sort.by(Sort.Direction.DESC, "updatedAt"));
+                reviews = reviewRepo.findAll(Sort.by(Sort.Order.desc("pinned"),Sort.Order.desc( "updatedAt")));
                 break;
             case "ratingAsc":
-                reviews = reviewRepo.findAll(Sort.by(Sort.Direction.ASC, "rating"));
+                reviews = reviewRepo.findAll(Sort.by(Sort.Order.desc("pinned"),Sort.Order.asc( "rating")));
                 break;
             case "ratingDesc":
-                reviews = reviewRepo.findAll(Sort.by(Sort.Direction.DESC, "rating"));
+                reviews = reviewRepo.findAll(Sort.by(Sort.Order.desc("pinned"), Sort.Order.desc("updatedAt")));
                 break;
             case "relevanceDesc":
                 reviews = reviewRepo.findAll();
                 reviews.sort((r1, r2) -> {
+                    // Pinned reviews always come first
+                    int pinnedComparison =
+                        Boolean.compare(r2.isPinned(), r1.isPinned());
+
+                    if (pinnedComparison != 0) {
+                        return pinnedComparison;
+                    }
+
+                    // sort by likes
                     long likes1 = reactionRepo.countByReviewAndReaction(
                         r1, ReviewReaction.ReactionType.LIKE
                     );
@@ -81,7 +90,7 @@ public class ReviewController{
 
                     return Long.compare(likes2, likes1);
                 });
-                break;    
+                break; 
         }
 
     //Like/Dislike section
@@ -218,6 +227,7 @@ public class ReviewController{
         }
         else{
             rev.setUser(user);
+            rev.onUpdate();
             reviewRepo.save(rev);
             return "redirect:/reviews";
         }
@@ -275,6 +285,7 @@ public class ReviewController{
             Review nrev = reviewRepo.findByAppUser(user); //get an already existing review made by the user
             nrev.setRating(rev.getRating());
             nrev.setComment(rev.getComment());
+            nrev.onUpdate();
             reviewRepo.save(nrev);
             return "redirect:/reviews";
         }

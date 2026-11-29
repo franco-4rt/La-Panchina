@@ -122,6 +122,10 @@
                         Updated:
                         <span th:text="${review.updatedAt}"></span>
                     </small>
+                    <div th:if="${review.pinned}" class="pinned-label">
+                        <i class="fa-solid fa-thumbtack"></i>
+                        <strong>by Administrator</strong>
+                    </div>
 
                     <!--The liked and disliked part-->
                     <div>

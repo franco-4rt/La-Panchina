@@ -9,8 +9,6 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
 </head>
 <body>
-
-    <body>
     <!-- Navigation Bar -->
     <header class="site-header">
         <div class="container">
@@ -94,7 +92,7 @@
                     <strong th:text="${ratingCounts[1]}">0</strong>
                     (
                         <span
-                        th:text="${#numbers.formatDecimal(ratingPercentages[2], 1, 1)}">
+                        th:text="${#numbers.formatDecimal(ratingPercentages[1], 1, 1)}">
                         0.0
                     </span>
                     %)
@@ -186,6 +184,16 @@
                         <td>
                             <a class="btn btn-primary" 
                             th:href="@{/admin/delete/{rid}(rid=${review.rid})}">DELETE</a>
+                            <form th:action="@{/admin/reviews/{rid}/pin(rid=${review.rid})}"
+                                method="post"
+                                style="display: inline;">
+
+                                <button type="submit" class="btn btn-primary"
+                                th:text="${review.pinned} ? 'UNPIN' : 'PIN'">
+                                    PIN
+                                </button>
+
+                            </form>
                         </td>
                     </tr>
                 </tbody>
