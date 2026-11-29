@@ -240,4 +240,51 @@ public class AdminBookingControllerTest {
 
         verify(bookingSettingsRepository, never()).save(any());
     }
+
+    // ---------- Story 2.14: saving and validating the party ceiling ----------
+
+    // SUCCESS: all three rules are written to the settings row
+    @Test
+    void AdminSavesAllThreeBookingRules() throws Exception {
+        mockMvc.perform(post("/admin/bookings/settings")
+                        .param("maxDaysAhead", "45")
+                        .param("maxCoversPerSlot", "30")
+                        .param("maxPartySize", "10")
+                        .session(sessionFor(admin())))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/admin/bookings/settings"));
+
+        ArgumentCaptor<BookingSettings> captor = ArgumentCaptor.forClass(BookingSettings.class);
+        verify(bookingSettingsRepository).save(captor.capture());
+        assertEquals(45, captor.getValue().getMaxDaysAhead());
+        assertEquals(30, captor.getValue().getMaxCoversPerSlot());
+        assertEquals(10, captor.getValue().getMaxPartySize());
+    }
+
+    // FAILURE (cross-rule): a party bigger than the hour's capacity is impossible to seat
+    @Test
+    void PartyLargerThanHourlyCapacityIsRejected() throws Exception {
+        mockMvc.perform(post("/admin/bookings/settings")
+                        .param("maxDaysAhead", "60")
+                        .param("maxCoversPerSlot", "8")
+                        .param("maxPartySize", "12")
+                        .session(sessionFor(admin())))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/admin/bookings/settings"));
+
+        verify(bookingSettingsRepository, never()).save(any());
+    }
+
+    // FAILURE: zero guests is not a party
+    @Test
+    void PartySizeOfZeroIsRejected() throws Exception {
+        mockMvc.perform(post("/admin/bookings/settings")
+                        .param("maxDaysAhead", "60")
+                        .param("maxCoversPerSlot", "40")
+                        .param("maxPartySize", "0")
+                        .session(sessionFor(admin())))
+                .andExpect(status().is3xxRedirection());
+
+        verify(bookingSettingsRepository, never()).save(any());
+    }
 }

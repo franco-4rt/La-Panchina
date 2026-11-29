@@ -290,4 +290,41 @@ public class ReservationControllerTest {
         assertNotNull(model.getAttribute("errorMessage"));
         verify(bookingRepository, never()).save(any());
     }
+
+    // ---------- Story 2.14: the party ceiling is whatever the admin configured ----------
+
+    // FAILURE: one guest over the admin's limit, with the limit named in the message
+    @Test
+    void PartySizeAboveAdminLimitIsRejected() {
+        BookingSettings settings = new BookingSettings();
+        settings.setMaxPartySize(6);
+        when(bookingSettingsRepository.findById(1L)).thenReturn(Optional.of(settings));
+
+        Booking booking = validBooking();
+        booking.setPartySize(7);
+
+        Model model = new ExtendedModelMap();
+        String view = reservationController.submitBooking(booking, sessionFor(customer(1L)), model);
+
+        assertEquals("reservations", view);
+        assertNotNull(model.getAttribute("errorMessage"));
+        verify(bookingRepository, never()).save(any());
+    }
+
+    // SUCCESS: exactly at the admin's limit is allowed (boundary check)
+    @Test
+    void PartySizeAtAdminLimitIsAccepted() {
+        BookingSettings settings = new BookingSettings();
+        settings.setMaxPartySize(6);
+        when(bookingSettingsRepository.findById(1L)).thenReturn(Optional.of(settings));
+
+        Booking booking = validBooking();
+        booking.setPartySize(6);
+
+        Model model = new ExtendedModelMap();
+        String view = reservationController.submitBooking(booking, sessionFor(customer(1L)), model);
+
+        assertEquals("redirect:/reservations?success=true", view);
+        verify(bookingRepository).save(booking);
+    }
 }

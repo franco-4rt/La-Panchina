@@ -24,6 +24,11 @@ public class BookingSettings {
     @Column(nullable = false)
     private int maxCoversPerSlot = 40;
 
+    // Largest single party the restaurant will accept online.
+    // Default 20 until an admin changes it.
+    @Column(nullable = false)
+    private int maxPartySize = 20;
+
     public BookingSettings() {
     }
 
@@ -49,5 +54,13 @@ public class BookingSettings {
 
     public void setMaxCoversPerSlot(int maxCoversPerSlot) {
         this.maxCoversPerSlot = maxCoversPerSlot;
+    }
+
+    public int getMaxPartySize() {
+        return maxPartySize;
+    }
+
+    public void setMaxPartySize(int maxPartySize) {
+        this.maxPartySize = maxPartySize;
     }
 }

@@ -3,55 +3,106 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Booking Settings - La Panchina</title>
+    <title>Booking Rules - La Panchina</title>
     <link rel="icon" type="image/jpeg" th:href="@{/images/logo.jpg}">
     <link rel="stylesheet" th:href="@{/css/style.css}">
+    <style>
+        .bs-intro { color: #6b625d; margin: 0 0 1.5rem; line-height: 1.6; }
+
+        .bs-card { text-align: left; }
+
+        .bs-group-title { font-family: var(--font-serif); font-size: 1.1rem; margin: 0 0 0.35rem; }
+        .bs-group-note { color: #6b625d; font-size: 0.9rem; margin: 0 0 1.25rem; line-height: 1.5; }
+        .bs-field { margin-bottom: 1.5rem; }
+        .bs-field:last-child { margin-bottom: 0; }
+        .bs-help { margin: 0.5rem 0 0; font-size: 0.9rem; color: #6b625d; line-height: 1.55; }
+        /* style.css has no :disabled rule, and .btn-primary sets an explicit background,
+           which overrides the browser's built-in greyed-out look. Without this the Save
+           button is functionally disabled but still looks clickable.
+           The ID selector outranks .btn-primary:hover, so hover cannot repaint it either.
+           Page-local because style.css belongs to another teammate. */
+        #saveButton:disabled {
+            background-color: var(--color-border);
+            color: #8c8279;
+            cursor: not-allowed;
+        }
+    </style>
 </head>
 <body>
 
     <header class="site-header" th:replace="~{index :: navbar}"></header>
 
     <main class="section">
-        <div class="container" style="max-width: 600px;">
-            <h2 class="text-center section-title">Booking Settings</h2>
+        <div class="container" style="max-width: 640px;">
+            <h2 class="text-center section-title">Booking Rules</h2>
+            <p class="bs-intro">
+                These three numbers control every reservation the website accepts. Change them here and the
+                booking form updates immediately, nobody has to edit the code.
+            </p>
 
-            <div th:if="${successMessage}" class="card" style="background-color:#d4edda; border-color:#c3e6cb; color:#155724; margin-bottom:1.5rem; text-align:center;">
+            <!-- Feedback banners: shown after a save attempt (flash attributes from the controller) -->
+            <div th:if="${successMessage}" class="card" style="background-color:#d4edda; border-color:#c3e6cb; color:#155724; margin-bottom:1.5rem;">
                 <p style="margin:0;"><strong>Saved:</strong> <span th:text="${successMessage}"></span></p>
             </div>
-            <div th:if="${errorMessage}" class="card" style="background-color:#f8d7da; border-color:#f5c6cb; color:#721c24; margin-bottom:1.5rem; text-align:center;">
-                <p style="margin:0;"><strong>Error:</strong> <span th:text="${errorMessage}"></span></p>
+            <div th:if="${errorMessage}" class="card" style="background-color:#f8d7da; border-color:#f5c6cb; color:#721c24; margin-bottom:1.5rem;">
+                <p style="margin:0;"><strong>Not saved:</strong> <span th:text="${errorMessage}"></span></p>
             </div>
 
-            <div class="card">
-                <form th:action="@{/admin/bookings/settings}" method="post">
-                    <div style="margin-bottom:1rem;">
-                        <label for="maxDaysAhead" style="display:block; margin-bottom:0.5rem; font-weight:600;">
-                            How far in advance can customers book? (days)
-                        </label>
-                        <input type="number" id="maxDaysAhead" name="maxDaysAhead"
-                               th:value="${settings.maxDaysAhead}" min="1" max="365" required
-                               style="width:100%; padding:0.7rem; border:1px solid var(--color-border); border-radius:var(--radius);">
-                        <p style="margin-top:0.5rem; font-size:0.9rem; color:#666;">
-                            Allowed range: 1 to 365 days. Currently customers can book up to
-                            <strong th:text="${settings.maxDaysAhead}">60</strong> days ahead.
+            <form th:action="@{/admin/bookings/settings}" method="post" id="rulesForm">
+
+                <!-- GROUP 1: when -->
+                <div class="card bs-card" style="margin-bottom:1.5rem;">
+                    <h3 class="bs-group-title">When can people book?</h3>
+                    <p class="bs-group-note">The calendar on the booking form stops offering dates past this point.</p>
+
+                    <div class="bs-field">
+                        <label class="input-title" for="maxDaysAhead">Days ahead customers can book</label>
+                        <input class="input-box" type="number" id="maxDaysAhead" name="maxDaysAhead"
+                               th:value="${settings.maxDaysAhead}" min="1" max="365" required>
+                        <p class="bs-help">
+                            Between 1 and 365. Right now a customer can pick any date up to
+                            <strong th:text="${settings.maxDaysAhead}">60</strong> days from today.
+                            Fewer days keeps the diary predictable; more days suits big celebrations.
                         </p>
                     </div>
-                    <div style="margin-bottom:1rem;">
-                        <label for="maxCoversPerSlot" style="display:block; margin-bottom:0.5rem; font-weight:600;">
-                            How many guests can be seated per time slot?
-                        </label>
-                        <input type="number" id="maxCoversPerSlot" name="maxCoversPerSlot"
-                               th:value="${settings.maxCoversPerSlot}" min="1" max="500" required
-                               style="width:100%; padding:0.7rem; border:1px solid var(--color-border); border-radius:var(--radius);">
-                        <p style="margin-top:0.5rem; font-size:0.9rem; color:#666;">
-                            Allowed range: 1 to 500 guests. A time slot is one clock hour, so 19:00 and 19:30
-                            share the same slot. Currently <strong th:text="${settings.maxCoversPerSlot}">40</strong> guests per slot.
+                </div>
+
+                <!-- GROUP 2: how many -->
+                <div class="card bs-card" style="margin-bottom:1.5rem;">
+                    <h3 class="bs-group-title">How many people can we seat?</h3>
+                    <p class="bs-group-note">
+                        The first number is the whole room for one hour. The second is the biggest single table
+                        we let someone book online.
+                    </p>
+
+                    <div class="bs-field">
+                        <label class="input-title" for="maxCoversPerSlot">Guests we can seat in one hour</label>
+                        <input class="input-box" type="number" id="maxCoversPerSlot" name="maxCoversPerSlot"
+                               th:value="${settings.maxCoversPerSlot}" min="1" max="500" required>
+                        <p class="bs-help">
+                            Between 1 and 500. Bookings at <strong>7:00 PM</strong> and <strong>7:30 PM</strong>
+                            share the same 7:00 PM hour, so they share these seats. Once the hour is full the
+                            website asks the customer to pick another time. Cancelling a booking frees its seats again.
                         </p>
                     </div>
 
-                    <button type="submit" class="btn btn-primary" style="width:100%;">Save Settings</button>
-                </form>
-            </div>
+                    <div class="bs-field">
+                        <label class="input-title" for="maxPartySize">Biggest single party we accept online</label>
+                        <input class="input-box" type="number" id="maxPartySize" name="maxPartySize"
+                               th:value="${settings.maxPartySize}" min="1" max="100" required>
+                        <p class="bs-help">
+                            Between 1 and 100. The guest counter on the booking form stops at this number.
+                            Larger groups are asked to phone the restaurant so tables can be arranged by hand.
+                        </p>
+                        <!-- Inline hint for the one rule linking the two numbers above. Uses the site's
+                             existing .warning-message style. The server checks this rule too, so this
+                             is a convenience, not the security boundary. -->
+                        <p class="warning-message" id="partyWarning" style="margin-top:0.75rem;" hidden></p>
+                    </div>
+                </div>
+
+                <button type="submit" class="btn btn-primary" style="width:100%;" id="saveButton">Save booking rules</button>
+            </form>
 
             <div class="text-center" style="margin-top:1.5rem;">
                 <a th:href="@{/admin/bookings}" style="color:var(--color-terracotta); font-weight:600;">&larr; Back to all bookings</a>
@@ -60,6 +111,39 @@
     </main>
 
     <footer class="site-footer" th:replace="~{index :: footer}"></footer>
+
+    <script>
+        // Warn the admin before they save an impossible combination:
+        // a single party bigger than the seats available in an hour.
+        // This is a convenience only -- AdminBookingController validates the same rule,
+        // so the data stays safe even with JavaScript switched off.
+        (function () {
+            var seats = document.getElementById('maxCoversPerSlot');
+            var party = document.getElementById('maxPartySize');
+            var warning = document.getElementById('partyWarning');
+            var save = document.getElementById('saveButton');
+            if (!seats || !party || !warning || !save) { return; }
+
+            function check() {
+                var seatCount = parseInt(seats.value, 10);
+                var partyCount = parseInt(party.value, 10);
+                var impossible = !isNaN(seatCount) && !isNaN(partyCount) && partyCount > seatCount;
+
+                // The hidden attribute hides the box; .warning-message supplies the colours.
+                warning.hidden = !impossible;
+                if (impossible) {
+                    warning.textContent = 'A party of ' + partyCount + ' cannot fit in an hour that only seats '
+                        + seatCount + '. Raise the hourly guests to at least ' + partyCount
+                        + ', or lower the biggest party.';
+                }
+                save.disabled = impossible;
+            }
+
+            seats.addEventListener('input', check);
+            party.addEventListener('input', check);
+            check();
+        })();
+    </script>
 
 </body>
 </html>

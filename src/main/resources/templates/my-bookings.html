@@ -55,8 +55,10 @@
                                 </span>
                             </td>
                             <td>
-                                <!-- Active Cancel Button (only for pending bookings) -->
-                                <form th:action="@{/reservations/my-bookings/{id}/cancel(id=${booking.id})}" method="post" style="display:inline;" onsubmit="return confirm('Are you sure you want to cancel this reservation?');">
+                                <!-- Cancel only appears for pending bookings. The controller enforces
+                                     ownership and status as well, so this is presentation, not security. -->
+                                <form th:if="${booking.status == 'pending'}"
+                                      th:action="@{/reservations/my-bookings/{id}/cancel(id=${booking.id})}" method="post" style="display:inline;" onsubmit="return confirm('Are you sure you want to cancel this reservation?');">
                                     <button type="submit" class="btn-sm btn-cancel">Cancel</button>
                                 </form>
                                 <span th:if="${booking.status != 'pending'}" style="color: #666; font-size: 0.85rem;">No actions available</span>

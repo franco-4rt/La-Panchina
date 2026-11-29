@@ -40,6 +40,19 @@ public class ReservationController {
         return bookingSettingsRepository.findById(1L).orElse(new BookingSettings());
     }
 
+    // Helper: put the admin's booking rules onto the model so reservations.html can
+    // cap its inputs and print the rules in plain language.
+    // Every path that renders reservations.html must call this, otherwise the page
+    // loses its max attributes and silently stops limiting the inputs.
+    private void addRuleAttributes(Model model, BookingSettings settings) {
+        model.addAttribute("maxDaysAhead", settings.getMaxDaysAhead());
+        model.addAttribute("maxPartySize", settings.getMaxPartySize());
+        model.addAttribute("capacity", settings.getMaxCoversPerSlot());
+        // Boundaries for the browser's date picker, computed from the admin's window.
+        model.addAttribute("minDate", LocalDate.now().toString());
+        model.addAttribute("maxDate", LocalDate.now().plusDays(settings.getMaxDaysAhead()).toString());
+    }    
+
     // 1. SHOW THE FORM: When user visits GET /reservations
     @GetMapping
     public String showBookingForm(HttpSession session, Model model) {
@@ -51,14 +64,15 @@ public class ReservationController {
         // 2. Pre-fill the booking name with the logged-in user's name
         Booking booking = new Booking();
         booking.setName(user.getName());
+        // Start the guest counter at a sensible value. partySize is a primitive int, so
+        // without this it defaults to 0 and the form's min="1" would reject it on submit.
+        booking.setPartySize(2);
         
         // Create an empty Booking object for the HTML form to bind to
         model.addAttribute("booking", booking);
 
-        // Tell the page what the admin's current booking window is
-        BookingSettings settings = currentSettings();
-        model.addAttribute("maxDaysAhead", settings.getMaxDaysAhead());
-        model.addAttribute("maxDate", LocalDate.now().plusDays(settings.getMaxDaysAhead()).toString());
+        // Tell the page the admin's current rules (booking window, party cap, capacity)
+        addRuleAttributes(model, currentSettings());
 
         return "reservations"; // Tells Spring to look for reservations.html
     }
@@ -72,10 +86,10 @@ public class ReservationController {
             return "redirect:/login";
         }
 
-        // Make the booking window available to the page on every return path below
+        // Re-add the rules on every return path below, so a rejected form still
+        // shows the correct limits instead of an unbounded input.
         BookingSettings settings = currentSettings();
-        model.addAttribute("maxDaysAhead", settings.getMaxDaysAhead());
-        model.addAttribute("maxDate", LocalDate.now().plusDays(settings.getMaxDaysAhead()).toString());
+        addRuleAttributes(model, settings);
 
         // --- VALIDATION LOGIC ---
 
@@ -128,9 +142,22 @@ public class ReservationController {
             return "reservations";
         }
 
-        // 6. NEW: Validate party size on the server too (never trust the browser alone)
-        if (booking.getPartySize() < 1 || booking.getPartySize() > 20) {
-            model.addAttribute("errorMessage", "Party size must be between 1 and 20 guests.");
+        // 6. Validate party size on the server too (never trust the browser's min/max).
+        //    The ceiling comes from BookingSettings, so the restaurant can change it
+        //    from the admin page without anyone editing this file.
+        int maxParty = settings.getMaxPartySize();
+
+        if (booking.getPartySize() < 1) {
+            model.addAttribute("errorMessage", "Please tell us how many guests are coming (at least 1).");
+            model.addAttribute("booking", booking);
+            return "reservations";
+        }
+
+        if (booking.getPartySize() > maxParty) {
+            // Point large groups at the phone number rather than a dead end.
+            model.addAttribute("errorMessage",
+                    "The largest party we can seat online is " + maxParty
+                    + " guests. For a bigger group please call us on +52 951 635 3912.");
             model.addAttribute("booking", booking);
             return "reservations";
         }
