@@ -650,3 +650,43 @@ html { scroll-behavior: smooth; }
   background-color: var(--color-surface-warm);
   color: var(--color-text);
 }
+
+/* Review Reactions Buttons*/
+.reaction-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+
+  border: none;
+  background: transparent;
+  color: #6b625d;
+
+  padding: 3px 6px;
+  margin: 0;
+
+  font-family: var(--font-sans);
+  font-size: 0.9rem;
+  cursor: pointer;
+
+  border-radius: 6px;
+  transition: var(--transition);
+}
+
+.reaction-button:hover {
+  background-color: var(--color-surface-warm);
+  color: var(--color-text);
+}
+
+.reaction-icon {
+  font-size: 1rem;
+  line-height: 1;
+}
+
+.reaction-button.reaction-selected {
+  color: var(--color-olive);
+  font-weight: 600;
+}
+
+.reaction-button.reaction-selected:hover {
+  color: var(--color-olive-hover);
+}
