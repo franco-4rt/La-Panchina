@@ -6,6 +6,11 @@ import group3.la_panchina.models.User;
 import group3.la_panchina.repositories.BookingRepository;
 import group3.la_panchina.repositories.BookingSettingsRepository;
 import group3.la_panchina.models.BookingAvailability;
+import group3.la_panchina.models.BlackoutDate;
+import group3.la_panchina.repositories.BlackoutDateRepository;
+import group3.la_panchina.models.WeeklyClosure;
+import group3.la_panchina.repositories.WeeklyClosureRepository;
+
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -28,6 +33,10 @@ import java.util.ArrayList;
 import java.util.Locale;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.time.format.TextStyle;
+
+
+
 
 @Controller
 @RequestMapping("/reservations")
@@ -45,12 +54,18 @@ public class ReservationController {
 
     private final BookingRepository bookingRepository;
     private final BookingSettingsRepository bookingSettingsRepository;
+    private final BlackoutDateRepository blackoutDateRepository;
+    private final WeeklyClosureRepository weeklyClosureRepository;
 
-    // Constructor injection: Spring provides both repositories here
+    // Constructor injection: Spring provides all four repositories here
     public ReservationController(BookingRepository bookingRepository,
-                                 BookingSettingsRepository bookingSettingsRepository) {
+                                 BookingSettingsRepository bookingSettingsRepository,
+                                 BlackoutDateRepository blackoutDateRepository,
+                                 WeeklyClosureRepository weeklyClosureRepository) {
         this.bookingRepository = bookingRepository;
         this.bookingSettingsRepository = bookingSettingsRepository;
+        this.blackoutDateRepository = blackoutDateRepository;
+        this.weeklyClosureRepository = weeklyClosureRepository;
     }
 
     // Helper: read the admin's settings, or fall back to defaults if no row exists yet.
@@ -138,13 +153,28 @@ public class ReservationController {
             return "reservations";
         }
 
-        // 3. Check if it's a Monday (Closed)
-        if (booking.getDate().getDayOfWeek() == DayOfWeek.MONDAY) {
-            model.addAttribute("errorMessage", "Sorry, the restaurant is closed on Mondays.");
+        // 3. Check the weekly closing days the admin has configured (Monday by default).
+        String weeklyReason = weeklyClosureReason(booking.getDate());
+        if (weeklyReason != null) {
+            model.addAttribute("errorMessage",
+                    "Sorry, we are closed every "
+                    + booking.getDate().getDayOfWeek().getDisplayName(TextStyle.FULL, Locale.ENGLISH)
+                    + ": " + weeklyReason + ". Please choose another day.");
             model.addAttribute("booking", booking);
             return "reservations";
         }
 
+        // 3b. Check the admin's one-off closures (private events, holidays, maintenance).
+        //     The same lookup drives the panel, so a greyed-out day and a refused
+        //     submission always agree on the reason.
+        String closureReason = blackoutReason(booking.getDate());
+        if (closureReason != null) {
+            model.addAttribute("errorMessage",
+                    "Sorry, we are closed on that date: " + closureReason + ". Please choose another day.");
+            model.addAttribute("booking", booking);
+            return "reservations";
+        }        
+    
         // 4. Check a time was actually provided
         if (booking.getTime() == null) {
             model.addAttribute("errorMessage", "Please select a time.");
@@ -286,17 +316,43 @@ public class ReservationController {
         return date.getDayOfWeek() == DayOfWeek.SUNDAY ? 19 : 21;
     }
 
-    /** A day nobody can book: closed weekday, in the past, or beyond the admin's window. */
+    /**
+     * The admin's reason for closing this date, or null if it is not closed.
+     * Kept in one place so validation and the panel can never disagree.
+     */
+    private String blackoutReason(LocalDate date) {
+        BlackoutDate closure = blackoutDateRepository.findByDate(date).orElse(null);
+        return closure == null ? null : closure.getReason();
+    }
+
+    /**
+     * The admin's reason for closing this weekday every week, or null if it is open.
+     * Replaces the old hardcoded DayOfWeek.MONDAY check.
+     */
+    private String weeklyClosureReason(LocalDate date) {
+        WeeklyClosure closure = weeklyClosureRepository.findByDayOfWeek(date.getDayOfWeek()).orElse(null);
+        return closure == null ? null : closure.getReason();
+    }
+
+    /** A day nobody can book: a weekly closing day, an admin closure, in the past, or beyond the window. */
     private boolean isClosedDay(LocalDate date, BookingSettings settings) {
-        return date.getDayOfWeek() == DayOfWeek.MONDAY
+        return weeklyClosureReason(date) != null
+                || blackoutReason(date) != null
                 || date.isBefore(LocalDate.now())
                 || date.isAfter(LocalDate.now().plusDays(settings.getMaxDaysAhead()));
     }
 
     /** Plain-language explanation shown in the panel when a whole day is unavailable. */
     private String closedReason(LocalDate date, BookingSettings settings) {
-        if (date.getDayOfWeek() == DayOfWeek.MONDAY) {
-            return "We are closed on Mondays.";
+        String weekly = weeklyClosureReason(date);
+        if (weekly != null) {
+            return "Closed every "
+                    + date.getDayOfWeek().getDisplayName(TextStyle.FULL, Locale.ENGLISH)
+                    + ": " + weekly;
+        }
+        String closure = blackoutReason(date);
+        if (closure != null) {
+            return "Closed on this date: " + closure;
         }
         if (date.isBefore(LocalDate.now())) {
             return "That date has already passed.";
@@ -363,7 +419,7 @@ public class ReservationController {
         LocalDate candidate = today;
 
         while (!candidate.isAfter(latest)) {
-            if (candidate.getDayOfWeek() != DayOfWeek.MONDAY) {
+            if (weeklyClosureReason(candidate) == null) {
                 boolean stillTimeToday = !candidate.equals(today)
                         || LocalTime.now().isBefore(LocalTime.of(lastBookingHour(candidate), 0));
                 if (stillTimeToday) {

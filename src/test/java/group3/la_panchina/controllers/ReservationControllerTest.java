@@ -39,6 +39,10 @@ import group3.la_panchina.models.User;
 import group3.la_panchina.repositories.BookingRepository;
 import group3.la_panchina.repositories.BookingSettingsRepository;
 import group3.la_panchina.models.BookingAvailability;
+import group3.la_panchina.repositories.BlackoutDateRepository;
+import group3.la_panchina.models.WeeklyClosure;
+import group3.la_panchina.repositories.WeeklyClosureRepository;
+import group3.la_panchina.models.BlackoutDate;
 
 
 
@@ -53,13 +57,24 @@ public class ReservationControllerTest {
     @Mock
     private BookingSettingsRepository bookingSettingsRepository;
 
+    @Mock
+    private BlackoutDateRepository blackoutDateRepository;
+
+    @Mock
+    private WeeklyClosureRepository weeklyClosureRepository;
+
     @BeforeEach
     void setUp() {
         MockitoAnnotations.openMocks(this);
-        reservationController = new ReservationController(bookingRepository, bookingSettingsRepository);
+        reservationController = new ReservationController(
+                bookingRepository, bookingSettingsRepository, blackoutDateRepository, weeklyClosureRepository);
 
         // Default settings row: 60 days ahead
         when(bookingSettingsRepository.findById(1L)).thenReturn(Optional.of(new BookingSettings()));
+
+        // Matches the seeded production state: Monday is a weekly closing day.
+        when(weeklyClosureRepository.findByDayOfWeek(DayOfWeek.MONDAY))
+                .thenReturn(Optional.of(new WeeklyClosure(DayOfWeek.MONDAY, "Regular closing day")));
 
         // Prevents standalone MockMvc from throwing a "Circular view path" error
         InternalResourceViewResolver viewResolver = new InternalResourceViewResolver();
@@ -435,7 +450,7 @@ public class ReservationControllerTest {
                 reservationController.availability(monday.toString(), sessionFor(customer(1L)));
 
         assertEquals(200, response.getStatusCode().value());
-        assertEquals("We are closed on Mondays.", response.getBody().get("closedReason"));
+        assertTrue(String.valueOf(response.getBody().get("closedReason")).contains("Monday"));
         for (BookingAvailability s : slotsFrom(response)) {
             assertFalse(s.isBookable());
         }
@@ -528,5 +543,94 @@ public class ReservationControllerTest {
                 .andExpect(model().attributeExists("formDate"))
                 .andExpect(model().attributeExists("formTime"))
                 .andExpect(model().attribute("formParty", 2));
+    }
+
+    // ---------- Story 2.10: one-off closed dates and weekly closures ----------
+
+    // FAILURE: a date the admin closed cannot be booked, and the reason is named
+    @Test
+    void BlackoutDateBlocksBooking() {
+        LocalDate date = nextOpenDate();
+        when(blackoutDateRepository.findByDate(date))
+                .thenReturn(Optional.of(new BlackoutDate(date, "Private event")));
+
+        Booking attempt = validBooking();
+        attempt.setDate(date);
+
+        Model model = new ExtendedModelMap();
+        String view = reservationController.submitBooking(attempt, sessionFor(customer(1L)), model);
+
+        assertEquals("reservations", view);
+        assertTrue(String.valueOf(model.getAttribute("errorMessage")).contains("Private event"));
+        verify(bookingRepository, never()).save(any());
+    }
+
+    // FAILURE: the panel explains the closure instead of offering hours
+    @Test
+    void BlackoutDateAppearsInAvailabilityFeed() {
+        LocalDate date = nextOpenDate();
+        when(blackoutDateRepository.findByDate(date))
+                .thenReturn(Optional.of(new BlackoutDate(date, "Private event")));
+
+        ResponseEntity<Map<String, Object>> response =
+                reservationController.availability(date.toString(), sessionFor(customer(1L)));
+
+        assertEquals(200, response.getStatusCode().value());
+        assertTrue(String.valueOf(response.getBody().get("closedReason")).contains("Private event"));
+        for (BookingAvailability s : slotsFrom(response)) {
+            assertFalse(s.isBookable());
+        }
+    }
+
+    // FAILURE: any weekday the admin closes is refused, not just Monday
+    @Test
+    void CustomWeeklyClosureBlocksBooking() {
+        when(weeklyClosureRepository.findByDayOfWeek(DayOfWeek.SUNDAY))
+                .thenReturn(Optional.of(new WeeklyClosure(DayOfWeek.SUNDAY, "Staff training")));
+
+        LocalDate sunday = LocalDate.now().with(DayOfWeek.SUNDAY).plusWeeks(1);
+        Booking attempt = validBooking();
+        attempt.setDate(sunday);
+        attempt.setTime(LocalTime.of(12, 0));
+
+        Model model = new ExtendedModelMap();
+        String view = reservationController.submitBooking(attempt, sessionFor(customer(1L)), model);
+
+        assertEquals("reservations", view);
+        assertTrue(String.valueOf(model.getAttribute("errorMessage")).contains("Staff training"));
+        verify(bookingRepository, never()).save(any());
+    }
+
+    // FAILURE: the panel names the custom weekday closure too
+    @Test
+    void CustomWeeklyClosureAppearsInAvailabilityFeed() {
+        when(weeklyClosureRepository.findByDayOfWeek(DayOfWeek.SUNDAY))
+                .thenReturn(Optional.of(new WeeklyClosure(DayOfWeek.SUNDAY, "Staff training")));
+
+        LocalDate sunday = LocalDate.now().with(DayOfWeek.SUNDAY).plusWeeks(1);
+        ResponseEntity<Map<String, Object>> response =
+                reservationController.availability(sunday.toString(), sessionFor(customer(1L)));
+
+        String reason = String.valueOf(response.getBody().get("closedReason"));
+        assertTrue(reason.contains("Sunday"));
+        assertTrue(reason.contains("Staff training"));
+    }
+
+    // SUCCESS: the weekday rule genuinely comes from the database now. Reopening
+    // Monday makes it bookable -- something the old hardcoded check could never do.
+    @Test
+    void ReopenedWeekdayCanBeBooked() {
+        when(weeklyClosureRepository.findByDayOfWeek(DayOfWeek.MONDAY)).thenReturn(Optional.empty());
+
+        LocalDate monday = LocalDate.now().with(DayOfWeek.MONDAY).plusWeeks(1);
+        Booking attempt = validBooking();
+        attempt.setDate(monday);
+        attempt.setTime(LocalTime.of(12, 0));
+
+        Model model = new ExtendedModelMap();
+        String view = reservationController.submitBooking(attempt, sessionFor(customer(1L)), model);
+
+        assertEquals("redirect:/reservations?success=true", view);
+        verify(bookingRepository).save(attempt);
     }
 }
