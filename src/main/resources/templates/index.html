@@ -100,6 +100,16 @@
                 </div>
             </div>
         </section>
+        <section class = "section announcement-section" th:if="${announcement != null}">
+            <div class="container">
+                <div class="announcement">
+                    <span class="announcement-label">Announcements</span>
+                    <p class="announcement-text" th:text="${announcement.message}">Message</p>
+                    <time class="announcement-date"
+                            th:text="${#temporals.format(announcement.createdAt, 'MMM d, yyy')}">Date</time>
+                </div>
+            </div>
+        </section>
     </main>
 
     <!-- Shared Footer -->
