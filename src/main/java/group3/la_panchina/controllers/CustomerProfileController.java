@@ -9,7 +9,10 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import group3.la_panchina.models.Booking;
@@ -17,11 +20,13 @@ import group3.la_panchina.models.Review;
 import group3.la_panchina.models.User;
 import group3.la_panchina.repositories.BookingRepository;
 import group3.la_panchina.repositories.PasswordResetTokenRepository;
+import group3.la_panchina.repositories.ReviewReactionRepository;
 import group3.la_panchina.repositories.ReviewRepository;
 import group3.la_panchina.repositories.UserRepository;
 import group3.la_panchina.services.PasswordValidator;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
+import jakarta.transaction.Transactional;
 
 
 
@@ -32,19 +37,22 @@ public class CustomerProfileController {
     private final PasswordResetTokenRepository tokenRepository;
     private final BookingRepository bookingRepository;
     private final ReviewRepository reviewRepository;
+    private final ReviewReactionRepository reactionRepository;
     private final PasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
+    
 
     private static final Pattern PHONE_PATTERN = Pattern.compile("^(\\+?\\d{1,2}\\s?)?\\(?\\d{3}\\)?[\\s.-]?\\d{3}[\\s.-]?\\d{4}$");
     
     @Autowired 
-    public CustomerProfileController(UserRepository userRepository, PasswordResetTokenRepository tokenRepository, BookingRepository bookingRepository, ReviewRepository reviewRepository){
+    public CustomerProfileController(UserRepository userRepository, PasswordResetTokenRepository tokenRepository, BookingRepository bookingRepository, ReviewRepository reviewRepository, ReviewReactionRepository reactionRepository){
         this.userRepository = userRepository;
         this.tokenRepository = tokenRepository;
         this.bookingRepository = bookingRepository;
         this.reviewRepository = reviewRepository;
+        this.reactionRepository = reactionRepository;
     }
     public CustomerProfileController(UserRepository userRepository){
-        this(userRepository, null, null, null);
+        this(userRepository, null, null, null, null);
     }
 
     @GetMapping
@@ -153,7 +161,8 @@ public class CustomerProfileController {
         model.addAttribute("user", user);
         return "deactivateAccount";
     }
-
+    
+    @Transactional 
     @PostMapping("/deactivate")
     public String deactivateAccount(@RequestParam(value = "password", required = false) String password, HttpSession session, RedirectAttributes redirectAttributes) {
         User sessionUser = (User)session.getAttribute("session_user");
@@ -177,11 +186,18 @@ public class CustomerProfileController {
         if(tokenRepository != null){
             tokenRepository.deleteByUser(user);
         }
+
+        if(reactionRepository != null){
+            reactionRepository.deleteByReviewUser(user); //delete all reactions made by this user
+        }
         if(reviewRepository != null){
             Review review = reviewRepository.findByAppUser(user);
-            if(review != null){
-                reviewRepository.delete(review);
-            }
+                if (review != null && reactionRepository != null) {
+                    reactionRepository.deleteByReview(review); //delete all reactions towards this review.
+                }
+                if(review != null){
+                    reviewRepository.delete(review);
+                }
         }
         if(bookingRepository != null){
             List<Booking> bookings = bookingRepository.findByUserOrderByDateDesc(user);
