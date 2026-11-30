@@ -190,6 +190,8 @@
 
                                 <button type="submit" class="btn btn-primary"
                                 th:text="${review.pinned} ? 'UNPIN' : 'PIN'">
+                                <!--This ternary operator works as following:
+                                "condition ? if-true : if-False"-->
                                     PIN
                                 </button>
 

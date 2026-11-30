@@ -2,8 +2,11 @@ package group3.la_panchina.controllers;
     
 import java.util.List;
 import java.util.Optional;
-    
+
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.Test;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -21,7 +24,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
 import group3.la_panchina.models.Review;
+import group3.la_panchina.models.ReviewReaction;
 import group3.la_panchina.models.User;
+import group3.la_panchina.repositories.ReviewReactionRepository;
 import group3.la_panchina.repositories.ReviewRepository;
 
 
@@ -33,6 +38,9 @@ public class AdminReviewControllerTest {
     
     @MockitoBean
     private ReviewRepository reviewRepo;
+
+    @MockitoBean
+    private ReviewReactionRepository reactionRepo;
     
     // method to create an admin user
     private User createAdmin() {
@@ -55,7 +63,16 @@ public class AdminReviewControllerTest {
     
 
     private Review createReview() {
-        return new Review(createCustomer(), "Great restaurant!", 5);
+        Review rev = new Review(createCustomer(), "Great restaurant!", 5);
+        rev.setRId(1L);
+        return rev;
+    }
+
+    private ReviewReaction createReaction(Review rev){
+        ReviewReaction react = new ReviewReaction();
+        react.setReviewUser(createCustomer());
+        react.setReview(rev);
+        return react;
     }
 
     @Test //test whether a guest can access a Admin review page, it should redirect to loggin
@@ -64,7 +81,7 @@ public class AdminReviewControllerTest {
             .andExpect(status().is3xxRedirection())
             .andExpect(redirectedUrl("/login"));
 
-        verify(reviewRepo, never()).findAll();
+        verify(reviewRepo, never()).findAll(Sort.by(Sort.Order.desc("pinned")));
     }
 
     //Test that a customer can't access a Admin review page, it should redirect 
@@ -76,16 +93,23 @@ public class AdminReviewControllerTest {
             .andExpect(status().is3xxRedirection())
             .andExpect(redirectedUrl("/login"));
 
-        verify(reviewRepo, never()).findAll();
+        verify(reviewRepo, never()).findAll(Sort.by(Sort.Order.desc("pinned")));
     }
 
     //Test that the admin can access the review management page
     //we expect the page to load and the model to have all the reviews
     @Test
     void testShowReviewsAsAdmin() throws Exception {
-        List<Review> reviews = List.of(createReview());
+        Review review1 = createReview();
+        review1.setRId(1L);
+        Review review2 = createReview();
+        review2.setRId(2L);
+        Review review3 = createReview();
+        review3.setRId(3L);
 
-        when(reviewRepo.findAll()).thenReturn(reviews);
+        List<Review> reviews = List.of(review1, review2, review3);
+
+        when(reviewRepo.findAll(Sort.by(Sort.Order.desc("pinned")))).thenReturn(reviews);
 
         mockMvc.perform(get("/admin/reviews")
             .sessionAttr("session_user", createAdmin()))
@@ -93,7 +117,7 @@ public class AdminReviewControllerTest {
             .andExpect(view().name("admin/review/reviews"))
             .andExpect(model().attribute("reviews", reviews));
 
-        verify(reviewRepo).findAll();
+        verify(reviewRepo).findAll(Sort.by(Sort.Order.desc("pinned")));
     }
 
     //test whether any user that is not a admin can enter the delete confirmation page
@@ -159,10 +183,15 @@ public class AdminReviewControllerTest {
     //deletes the entry from the database
     @Test
     void testDeleteReviewAsAdmin() throws Exception {
+        Review review = createReview();
+
+        when(reviewRepo.findById(1L))
+            .thenReturn(Optional.of(review));
         mockMvc.perform(post("/admin/delete/1")
             .sessionAttr("session_user", createAdmin()))
-            .andExpect(status().is3xxRedirection())
-            .andExpect(redirectedUrl("/admin/reviews"));
+        .andExpect(status().is3xxRedirection())
+        .andExpect(redirectedUrl("/admin/reviews"));
+
         verify(reviewRepo).deleteById(1L);
     }
 
@@ -172,10 +201,16 @@ public class AdminReviewControllerTest {
     @Test
     void testAdminCanSortReviewsByRatingAscending() throws Exception {
         User admin = createAdmin();
-        List<Review> reviews = List.of(createReview());
+        Review review1 = createReview();
+        review1.setRId(1L);
+        Review review2 = createReview();
+        review2.setRId(2L);
+        Review review3 = createReview();
+        review3.setRId(3L);
+        List<Review> reviews = List.of(review1, review2, review3);
 
         when(reviewRepo.findAll(
-            Sort.by(Sort.Direction.ASC, "rating")
+            Sort.by(Sort.Order.desc("pinned"),Sort.Order.asc("rating"))
         )).thenReturn(reviews);
 
         mockMvc.perform(get("/admin/reviews")
@@ -186,17 +221,23 @@ public class AdminReviewControllerTest {
         .andExpect(model().attribute("reviews", reviews))
         .andExpect(model().attribute("currentSort", "ratingAsc"));
         verify(reviewRepo).findAll(
-            Sort.by(Sort.Direction.ASC, "rating")
+            Sort.by(Sort.Order.desc("pinned"),Sort.Order.asc("rating"))
         );
     }
 
     @Test
     void testAdminCanSortReviewsByRatingDescending() throws Exception {
         User admin = createAdmin();
-        List<Review> reviews = List.of(createReview());
+        Review review1 = createReview();
+        review1.setRId(1L);
+        Review review2 = createReview();
+        review2.setRId(2L);
+        Review review3 = createReview();
+        review3.setRId(3L);
+        List<Review> reviews = List.of(review1, review2, review3);
 
         when(reviewRepo.findAll(
-            Sort.by(Sort.Direction.DESC, "rating")
+            Sort.by(Sort.Order.desc("pinned"),Sort.Order.desc("rating"))
         )).thenReturn(reviews);
 
         mockMvc.perform(get("/admin/reviews")
@@ -207,17 +248,23 @@ public class AdminReviewControllerTest {
         .andExpect(model().attribute("reviews", reviews))
         .andExpect(model().attribute("currentSort", "ratingDesc"));
         verify(reviewRepo).findAll(
-            Sort.by(Sort.Direction.DESC, "rating")
+            Sort.by(Sort.Order.desc("pinned"),Sort.Order.desc("rating"))
         );
     }
 
     @Test
     void testAdminCanSortReviewsByOldestUpdatedFirst() throws Exception {
         User admin = createAdmin();
-        List<Review> reviews = List.of(createReview());
+        Review review1 = createReview();
+        review1.setRId(1L);
+        Review review2 = createReview();
+        review2.setRId(2L);
+        Review review3 = createReview();
+        review3.setRId(3L);
+        List<Review> reviews = List.of(review1, review2, review3);
 
         when(reviewRepo.findAll(
-            Sort.by(Sort.Direction.ASC, "updatedAt")
+            Sort.by(Sort.Order.desc("pinned"),Sort.Order.asc("updatedAt"))
         )).thenReturn(reviews);
 
         mockMvc.perform(get("/admin/reviews")
@@ -227,18 +274,23 @@ public class AdminReviewControllerTest {
         .andExpect(view().name("admin/review/reviews"))
         .andExpect(model().attribute("reviews", reviews))
         .andExpect(model().attribute("currentSort", "timeAsc"));
-        verify(reviewRepo).findAll(
-            Sort.by(Sort.Direction.ASC, "updatedAt")
-        );
+        verify(reviewRepo).findAll(Sort.by(Sort.Order.desc("pinned"),Sort.Order.asc("updatedAt")));
     }
 
     @Test
     void testAdminCanSortReviewsByNewestUpdatedFirst() throws Exception {
         User admin = createAdmin();
-        List<Review> reviews = List.of(createReview());
+        Review review1 = createReview();
+        review1.setRId(1L);
+        Review review2 = createReview();
+        review2.setRId(2L);
+        Review review3 = createReview();
+        review3.setRId(3L);
+        List<Review> reviews = List.of(review1, review2, review3);
+
 
         when(reviewRepo.findAll(
-            Sort.by(Sort.Direction.DESC, "updatedAt")
+            Sort.by(Sort.Order.desc("pinned"),Sort.Order.desc("updatedAt"))
         )).thenReturn(reviews);
 
         mockMvc.perform(get("/admin/reviews")
@@ -249,7 +301,155 @@ public class AdminReviewControllerTest {
         .andExpect(model().attribute("reviews", reviews))
         .andExpect(model().attribute("currentSort", "timeDesc"));
         verify(reviewRepo).findAll(
-            Sort.by(Sort.Direction.DESC, "updatedAt")
+            Sort.by(Sort.Order.desc("pinned"),Sort.Order.desc("updatedAt"))
         );
+    }
+
+    //Iteration 3 -------------------------------------------------------------------------------------------
+
+    //If a ReviewReaction is related to a Review:
+    // deleting the Review -> delete the ReviewReaction with that rid
+    @Test
+    void testDeleteReviewAlsoDeletesAssociatedReactions() throws Exception {
+        Review review = createReview();
+
+        when(reviewRepo.findById(1L))
+            .thenReturn(Optional.of(review));
+
+        mockMvc.perform(post("/admin/delete/1")
+            .sessionAttr("session_user", createAdmin()))
+            .andExpect(status().is3xxRedirection())
+            .andExpect(redirectedUrl("/admin/reviews"));
+
+        verify(reactionRepo).deleteByReview(review);
+        verify(reviewRepo).deleteById(1L);
+    }
+
+    // Checks that an administrator can pin a review.
+    @Test
+    void testAdminCanPinReview() throws Exception {
+        User admin = createAdmin();
+        Review review = createReview();
+
+        //review.setRId(1L);
+        //review.setPinned(false); 
+        when(reviewRepo.findById(1L))
+        .thenReturn(Optional.of(review));
+
+        mockMvc.perform(post("/admin/reviews/1/pin")
+            .sessionAttr("session_user", admin))
+            .andExpect(status().is3xxRedirection())
+            .andExpect(redirectedUrl("/admin/reviews"));
+        assertTrue(review.isPinned());
+        verify(reviewRepo).save(review);
+    }
+
+    // Checks that an administrator can unpin a previously pinned review.
+    @Test
+    void testAdminCanUnpinReview() throws Exception {
+        User admin = createAdmin();
+        Review review = createReview();
+
+        //review.setRId(1L);
+        review.setPinned(true);
+
+        when(reviewRepo.findById(1L))
+        .thenReturn(Optional.of(review));
+
+        mockMvc.perform(post("/admin/reviews/1/pin")
+            .sessionAttr("session_user", admin))
+            .andExpect(status().is3xxRedirection())
+            .andExpect(redirectedUrl("/admin/reviews"));
+        assertFalse(review.isPinned());
+        verify(reviewRepo).save(review);
+    }
+
+    // Checks that a regular customer cannot pin a review.
+    @Test
+    void testCustomerCannotPinReview() throws Exception {
+        User customer = createCustomer();
+
+        mockMvc.perform(post("/admin/reviews/1/pin")
+            .sessionAttr("session_user", customer))
+            .andExpect(status().is3xxRedirection())
+            .andExpect(redirectedUrl("/login"));
+
+        verify(reviewRepo, never()).save(any());
+    }
+
+    // Checks that a guest cannot pin a review.
+    @Test
+    void testGuestCannotPinReview() throws Exception {
+        mockMvc.perform(post("/admin/reviews/1/pin"))
+            .andExpect(status().is3xxRedirection())
+            .andExpect(redirectedUrl("/login"));
+        verify(reviewRepo, never()).save(any());
+    }
+
+    // Checks that an administrator can view the review statistics.
+    @Test
+    void testAdminCanViewReviewStatistics() throws Exception {
+        User admin = createAdmin();
+        Review review1 = createReview();
+        review1.setRId(1L);
+        Review review2 = createReview();
+        review2.setRId(2L);
+        Review review3 = createReview();
+        review3.setRId(3L);
+        List<Review> reviews = List.of(review1, review2, review3);
+
+        when(reviewRepo.findAll(Sort.by(Sort.Order.desc("pinned")))).thenReturn(reviews);
+
+        mockMvc.perform(get("/admin/reviews")
+            .sessionAttr("session_user", admin))
+            .andExpect(status().isOk())
+            .andExpect(view().name("admin/review/reviews"))
+            .andExpect(model().attribute("totalReviews", 3))
+            .andExpect(model().attribute("averageRating", 5.0));
+    }
+
+    // Checks that the statistics contain the correct number of reviews for each rating from 1 to 5 stars.
+    @Test
+    void testAdminReviewStatisticsContainRatingCounts() throws Exception {
+        User admin = createAdmin();
+        Review review1 = createReview();
+        review1.setRId(1L);
+        Review review2 = createReview();
+        review2.setRId(2L);
+        Review review3 = createReview();
+        review3.setRId(3L);
+        List<Review> reviews = List.of(review1, review2, review3);
+
+
+        when(reviewRepo.findAll(Sort.by(Sort.Order.desc("pinned")))).thenReturn(reviews);
+
+        mockMvc.perform(get("/admin/reviews")
+            .sessionAttr("session_user", admin))
+            .andExpect(status().isOk())
+            .andExpect(model().attribute("totalReviews", 3))
+            .andExpect(model().attribute("averageRating", 15.0 / 3.0))
+            .andExpect(model().attribute(
+                "ratingCounts",
+                new int[]{0, 0, 0, 0, 3}
+            ));
+    }
+
+    // Checks that a customer cannot access the review statistics page.
+    @Test
+    void testCustomerCannotViewReviewStatistics() throws Exception {
+        User customer = createCustomer();
+
+        mockMvc.perform(get("/admin/reviews")
+            .sessionAttr("session_user", customer))
+            .andExpect(status().is3xxRedirection())
+            .andExpect(redirectedUrl("/login"));
+    }
+
+    // Checks that a guest(Not logged-in user) cannot access the review statistics page.
+    @Test
+    void testGuestCannotViewReviewStatistics() throws Exception {
+        mockMvc.perform(get("/admin/reviews"))
+            .andExpect(status().is3xxRedirection())
+            .andExpect(redirectedUrl("/login"));
     }
 }

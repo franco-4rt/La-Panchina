@@ -68,7 +68,7 @@ public class AdminReviewController {
                 reviews = reviewRepo.findAll(Sort.by(Sort.Order.desc("pinned"),Sort.Order.asc( "rating")));
                 break;
             case "ratingDesc":
-                reviews = reviewRepo.findAll(Sort.by(Sort.Order.desc("pinned"), Sort.Order.desc("updatedAt")));
+                reviews = reviewRepo.findAll(Sort.by(Sort.Order.desc("pinned"), Sort.Order.desc("rating")));
                 break;
             case "relevanceDesc":
                 reviews = reviewRepo.findAll();
@@ -82,14 +82,8 @@ public class AdminReviewController {
                     }
 
                     // sort by likes
-                    long likes1 = reactionRepo.countByReviewAndReaction(
-                        r1, ReviewReaction.ReactionType.LIKE
-                    );
-
-                    long likes2 = reactionRepo.countByReviewAndReaction(
-                        r2, ReviewReaction.ReactionType.LIKE
-                    );
-
+                    long likes1 = reactionRepo.countByReviewAndReaction(r1, ReviewReaction.ReactionType.LIKE);
+                    long likes2 = reactionRepo.countByReviewAndReaction(r2, ReviewReaction.ReactionType.LIKE);
                     return Long.compare(likes2, likes1);
                 });
                 break; 

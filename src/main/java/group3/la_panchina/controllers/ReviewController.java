@@ -66,7 +66,7 @@ public class ReviewController{
                 reviews = reviewRepo.findAll(Sort.by(Sort.Order.desc("pinned"),Sort.Order.asc( "rating")));
                 break;
             case "ratingDesc":
-                reviews = reviewRepo.findAll(Sort.by(Sort.Order.desc("pinned"), Sort.Order.desc("updatedAt")));
+                reviews = reviewRepo.findAll(Sort.by(Sort.Order.desc("pinned"), Sort.Order.desc("rating")));
                 break;
             case "relevanceDesc":
                 reviews = reviewRepo.findAll();
