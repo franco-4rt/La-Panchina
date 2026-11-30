@@ -6,6 +6,61 @@
     <title>Book a Table - La Panchina</title>
     <link rel="icon" type="image/jpeg" th:href="@{/images/logo.jpg}">
     <link rel="stylesheet" th:href="@{/css/style.css}">
+    <style>
+        /* Page-local styles, prefixed bk- so they cannot collide with the shared stylesheet.
+           All colours come from style.css variables so the page stays on the same palette. */
+
+        /* Form left, seats panel right. Stacks on narrow screens. */
+        .bk-layout {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) 340px;
+            gap: 1.5rem;
+            align-items: start;
+        }
+        @media (max-width: 900px) {
+            .bk-layout { grid-template-columns: 1fr; }
+        }
+
+        /* .card in style.css centres its text, which suits menu cards but not a form. */
+        .bk-card { text-align: left; }
+
+        .bk-field { margin-bottom: 1rem; }
+        .bk-label { display: block; margin-bottom: 0.35rem; font-weight: 600; }
+        .bk-help { margin: 0.5rem 0 0; font-size: 0.9rem; color: #6b625d; line-height: 1.5; }
+
+        /* The panel is display-only: no links, no buttons, nothing to click. */
+        .bk-panel { position: sticky; top: 90px; }
+        .bk-panel-title { font-family: var(--font-serif); font-size: 1.05rem; margin: 0 0 0.5rem; }
+        .bk-panel-note { font-size: 0.85rem; color: #6b625d; margin: 0 0 0.75rem; line-height: 1.5; }
+
+        .bk-slots { list-style: none; margin: 0; padding: 0; }
+        .bk-slot {
+            display: grid;
+            grid-template-columns: 76px minmax(0, 1fr) auto;
+            gap: 0.6rem; align-items: center;
+            padding: 0.5rem 0.6rem; margin-bottom: 0.3rem;
+            border: 1px solid var(--color-border); border-radius: var(--radius);
+            background: var(--color-surface); color: var(--color-text);
+        }
+        .bk-slot.is-unavailable { background: var(--color-surface-warm); color: #8c8279; }
+
+        .bk-time { font-family: var(--font-serif); font-weight: 700; font-size: 0.95rem; }
+        .bk-bar { height: 8px; background: var(--color-border); border-radius: 999px; overflow: hidden; }
+        .bk-bar span { display: block; height: 100%; }
+        .bk-seats { font-size: 0.82rem; font-weight: 700; white-space: nowrap; }
+
+        /* Fill and label colours follow the slot's status. Amber matches the pending
+           colour already used elsewhere in the app. The seat count is also printed as
+           text, so the meaning never depends on colour alone. */
+        .bk-open    .bk-bar span { background: var(--color-olive); }
+        .bk-open    .bk-seats    { color: var(--color-olive); }
+        .bk-filling .bk-bar span { background: #d97706; }
+        .bk-filling .bk-seats    { color: #d97706; }
+        .bk-full    .bk-bar span { background: var(--color-terracotta); }
+        .bk-full    .bk-seats    { color: var(--color-terracotta); }
+
+        .bk-legend { font-size: 0.78rem; color: #6b625d; margin: 0.75rem 0 0; line-height: 1.6; }
+    </style>
 </head>
 <body>
 
@@ -13,103 +68,239 @@
     <header class="site-header" th:replace="~{index :: navbar}"></header>
 
     <main class="section">
-        <div class="container" style="max-width: 600px;">
+        <div class="container">
             <h2 class="text-center section-title">Reserve a Table</h2>
 
-            <!-- Success Message (shows only if ?success=true is in the URL) -->
-            <div th:if="${param.success}" class="card" style="background-color: #d4edda; border-color: #c3e6cb; color: #155724; margin-bottom: 1.5rem;">
-                <p style="margin: 0; text-align: center;"><strong>Success!</strong> Your booking request has been submitted.</p>
-            </div>
-            
-            <!-- NEW: Error Message Box (for backend validation failures) -->
-            <div th:if="${errorMessage}" class="card" style="background-color: #f8d7da; border-color: #f5c6cb; color: #721c24; margin-bottom: 1.5rem;">
-                <p style="margin: 0; text-align: center;"><strong>Error:</strong> <span th:text="${errorMessage}"></span></p>
-            <!-- Booking Form -->
+            <!-- Success message (shows only if ?success=true is in the URL) -->
+            <div th:if="${param.success}" class="card" style="background-color:#d4edda; border-color:#c3e6cb; color:#155724; margin-bottom:1.5rem;">
+                <p style="margin:0; text-align:center;"><strong>Success!</strong> Your booking request has been submitted.</p>
             </div>
 
-            <!-- Booking Form -->
-            <div class="card">
-                <!-- th:object binds the form to the "booking" object we created in the Controller -->
-                <form th:action="@{/reservations}" th:object="${booking}" method="post">
-                    
-                    <div style="margin-bottom: 1rem;">
-                        <label for="name" style="display: block; margin-bottom: 0.5rem; font-weight: 600;">Name</label>
-                        <input type="text" id="name" th:field="*{name}" required 
-                               style="width: 100%; padding: 0.7rem; border: 1px solid var(--color-border); border-radius: var(--radius);">
+            <!-- Error message from the controller's validation -->
+            <div th:if="${errorMessage}" class="card" style="background-color:#f8d7da; border-color:#f5c6cb; color:#721c24; margin-bottom:1.5rem;">
+                <p style="margin:0; text-align:center;"><strong>Error:</strong> <span th:text="${errorMessage}"></span></p>
+            </div>
+
+            <div class="bk-layout">
+
+                <!-- ============ LEFT: the booking form ============ -->
+                <div>
+                    <div class="card bk-card">
+                        <!-- Plain name=... inputs with th:value, NOT th:field: the browser's
+                             date/time boxes only accept strict ISO text, so we render the
+                             exact strings ourselves (see addFormValues in the controller). -->
+                        <form th:action="@{/reservations}" method="post">
+
+                            <div class="bk-field">
+                                <label class="bk-label" for="name">Name</label>
+                                <input class="input-box" type="text" id="name" name="name"
+                                       th:value="${formName}" required maxlength="100">
+                            </div>
+
+                            <div class="bk-field">
+                                <label class="bk-label" for="date">Date</label>
+                                <!-- Boundaries come from the admin's rules via the controller. -->
+                                <input class="input-box" type="date" id="date" name="date"
+                                       th:value="${formDate}" th:attr="min=${minDate},max=${maxDate}" required>
+                                <p class="bk-help" th:text="|You can book up to ${maxDaysAhead} days in advance.|"></p>
+                            </div>
+
+                            <div class="bk-field">
+                                <label class="bk-label" for="time">Time</label>
+                                <input class="input-box" type="time" id="time" name="time"
+                                       th:value="${formTime}" step="900" required>
+                                <!-- Opening-hours hint, refreshed by the script below -->
+                                <p class="bk-help" id="hours-hint">Select a date to see our hours.</p>
+                                <p class="bk-help" th:text="|We seat up to ${capacity} guests per hour, shared by every booking in that hour.|"></p>
+                            </div>
+
+                            <div class="bk-field">
+                                <label class="bk-label" for="partySize">Party Size</label>
+                                <!-- Ceiling comes from the admin's Booking Rules page.
+                                     The controller re-checks it, so a tampered request is still refused. -->
+                                <input class="input-box" type="number" id="partySize" name="partySize"
+                                       th:value="${formParty}" min="1" th:attr="max=${maxPartySize}" required>
+                                <p class="bk-help" th:text="|Up to ${maxPartySize} guests online. For a larger group please call +52 951 635 3912.|"></p>
+                            </div>
+
+                            <button type="submit" class="btn btn-primary" style="width:100%;">Submit Reservation</button>
+                        </form>
                     </div>
 
-                    <div style="margin-bottom: 1rem;">
-                        <label for="date" style="display: block; margin-bottom: 0.5rem; font-weight: 600;">Date</label>
-                        <input type="date" id="date" th:field="*{date}" th:attr="max=${maxDate}" required 
-                               style="width: 100%; padding: 0.7rem; border: 1px solid var(--color-border); border-radius: var(--radius);">
-                        <p style="margin-top: 0.5rem; font-size: 0.9rem; color: #666;"
-                           th:text="|You can book up to ${maxDaysAhead} days in advance.|"></p>                               
-                    </div>
+                    <p class="text-center" style="margin-top:1.25rem; color:#6b625d; font-size:0.95rem;">
+                        Already have a reservation?
+                        <a th:href="@{/reservations/my-bookings}" style="font-weight:600; text-decoration:underline;">
+                            View or manage your bookings
+                        </a>
+                    </p>
+                </div>
 
-                    <div style="margin-bottom: 1rem;">
-                        <label for="time" style="display: block; margin-bottom: 0.5rem; font-weight: 600;">Time</label>
-                        <input type="time" id="time" th:field="*{time}" required 
-                               style="width: 100%; padding: 0.7rem; border: 1px solid var(--color-border); border-radius: var(--radius);">
+                <!-- ============ RIGHT: seats available on the chosen day (display only) ============ -->
+                <aside class="card bk-card bk-panel">
+                    <h3 class="bk-panel-title" id="panelTitle" th:text="${availabilityDateLabel}">Friday 20 November</h3>
 
-                         <!-- Dynamic Hours Hint -->
-                        <p id="hours-hint" style="margin-top: 0.5rem; font-size: 0.9rem; color: #666;">
-                            Select a date above to see available hours.
+                    <!-- IMPORTANT: both blocks below are ALWAYS rendered and toggled with the
+                         hidden attribute. Using th:if here would remove them from the DOM,
+                         leaving the script holding null references and unable to repaint
+                         the panel when the customer changes the date. -->
+
+                    <!-- Whole-day unavailable: explain why instead of showing an empty list -->
+                    <p class="bk-panel-note" id="closedNote"
+                       th:attr="hidden=${#strings.isEmpty(closedReason)} ? 'hidden' : null"
+                       th:text="${closedReason}"></p>
+
+                    <!-- Only shown if a refresh fails. The previously rendered list stays
+                         visible, so a network problem never blocks booking. -->
+                    <p class="bk-panel-note" id="panelError" hidden></p>
+
+                    <div id="slotsWrap"
+                         th:attr="hidden=${!#strings.isEmpty(closedReason)} ? 'hidden' : null">
+                        <p class="bk-panel-note">How many seats are still free in each hour of this day.</p>
+
+                        <ul class="bk-slots" id="slotsList">
+                            <li th:each="s : ${availability}" class="bk-slot"
+                                th:classappend="'bk-' + ${s.status} + (${!s.bookable} ? ' is-unavailable' : '')">
+                                <span class="bk-time" th:text="${s.label}">7:00 PM</span>
+                                <span class="bk-bar"><span th:style="'width:' + ${s.usedPercent} + '%'"></span></span>
+                                <span class="bk-seats"
+                                      th:text="${s.status == 'closed'} ? 'closed'
+                                               : (${s.status == 'passed'} ? 'passed'
+                                               : (${s.seatsLeft == 0} ? 'full' : ${s.seatsLeft} + ' free'))">4 free</span>
+                            </li>
+                        </ul>
+
+                        <p class="bk-legend">
+                            Green: plenty of seats &middot; Amber: filling up &middot; Red: full &middot; Grey: unavailable.
+                            Bookings in the same clock hour share its seats, so 7:00 PM and 7:30 PM draw from the same pool.
                         </p>
                     </div>
+                </aside>
 
-                    <div style="margin-bottom: 1.5rem;">
-                        <label for="partySize" style="display: block; margin-bottom: 0.5rem; font-weight: 600;">Party Size</label>
-                        <input type="number" id="partySize" th:field="*{partySize}" min="1" max="20" required 
-                               style="width: 100%; padding: 0.7rem; border: 1px solid var(--color-border); border-radius: var(--radius);">
-
-                    </div>
-
-                    <button type="submit" class="btn btn-primary" style="width: 100%;">Submit Reservation</button>
-                </form>
-            </div>
-                        <!-- Booking Form Card ends here -->
-            </div>
-
-            <!-- Link to manage existing bookings -->
-            <div style="text-align: center; margin-top: 1.5rem;">
-                <p style="color: #666; font-size: 0.95rem;">
-                    Already have a reservation? 
-                    <a th:href="@{/reservations/my-bookings}" style="color: var(--color-terracotta); font-weight: 600; text-decoration: underline;">
-                        View or manage your bookings
-                    </a>
-                </p>
             </div>
         </div>
     </main>
 
-
     <!-- Reuse the footer from index.html -->
     <footer class="site-footer" th:replace="~{index :: footer}"></footer>
-    	
-    <!-- NEW: JavaScript for Date Restrictions and Dynamic Hours -->
+
     <script>
-        document.addEventListener('DOMContentLoaded', function() {
-            const dateInput = document.getElementById('date');
-            const hint = document.getElementById('hours-hint');
-            // 1. Prevent picking past dates
-            const today = new Date().toISOString().split('T')[0];
-            dateInput.setAttribute('min', today);
-            // 2. Show hours when a date is picked
-            dateInput.addEventListener('change', function() {
-                // getUTCDay is used to prevent timezone shifts changing the day
-                const day = new Date(this.value + 'T00:00:00').getUTCDay();
-                
-                if (day === 1) { // Monday
-                    hint.textContent = "Sorry, we are closed on Mondays.";
-                    hint.style.color = "var(--color-terracotta)";
-                } else if (day === 0) { // Sunday
-                    hint.textContent = "Sunday Hours: 08:00 AM - 07:00 PM (Last booking 1 hr before closing)";
-                    hint.style.color = "var(--color-olive)";
-                } else { // Tue - Sat
-                    hint.textContent = "Tue-Sat Hours: 08:00 AM - 09:00 PM (Last booking 1 hr before closing)";
-                    hint.style.color = "var(--color-olive)";
+        /*
+         * TRANSLATION NOTE: the strings below ("free", "full", "closed", "passed",
+         * the hour descriptions and the refresh-failure message) are user-facing English.
+         * When the site is translated, this <script> block needs translating too.
+         *
+         * This script has exactly two jobs:
+         *   1. describe the opening hours for whichever day is in the date box
+         *   2. repaint the panel heading and seats list when the date changes,
+         *      via a small JSON call
+         * It never reloads the page and never writes to the form, so typed values
+         * cannot be lost. If the call fails, the last rendered list stays put.
+         *
+         * Every element it touches is always present in the HTML (toggled with the
+         * hidden attribute, not th:if) so these references can never be null.
+         */
+        document.addEventListener('DOMContentLoaded', function () {
+            var dateInput = document.getElementById('date');
+            var hint = document.getElementById('hours-hint');
+            var panelTitle = document.getElementById('panelTitle');
+            var closedNote = document.getElementById('closedNote');
+            var panelError = document.getElementById('panelError');
+            var slotsWrap = document.getElementById('slotsWrap');
+            var slotsList = document.getElementById('slotsList');
+
+            function showHours() {
+                if (!dateInput.value) {
+                    hint.textContent = 'Select a date to see our hours.';
+                    hint.style.color = '#6b625d';
+                    return;
                 }
+                // Appending T00:00:00 and reading the UTC day avoids a timezone shift
+                // turning (for example) a Monday into a Sunday.
+                var day = new Date(dateInput.value + 'T00:00:00').getUTCDay();
+                if (day === 1) {
+                    hint.textContent = 'Sorry, we are closed on Mondays.';
+                    hint.style.color = 'var(--color-terracotta)';
+                } else if (day === 0) {
+                    hint.textContent = 'Sunday: 8:00 AM - 8:00 PM. Last booking 7:00 PM.';
+                    hint.style.color = 'var(--color-olive)';
+                } else {
+                    hint.textContent = 'Tue-Sat: 8:00 AM - 10:00 PM. Last booking 9:00 PM.';
+                    hint.style.color = 'var(--color-olive)';
+                }
+            }
+
+            // Builds one seat row. createElement (not innerHTML) keeps the data safe
+            // even though it comes from our own server.
+            function buildRow(slot) {
+                var li = document.createElement('li');
+                li.className = 'bk-slot bk-' + slot.status + (slot.bookable ? '' : ' is-unavailable');
+
+                var time = document.createElement('span');
+                time.className = 'bk-time';
+                time.textContent = slot.label;
+
+                var bar = document.createElement('span');
+                bar.className = 'bk-bar';
+                var fill = document.createElement('span');
+                fill.style.width = slot.usedPercent + '%';
+                bar.appendChild(fill);
+
+                var seats = document.createElement('span');
+                seats.className = 'bk-seats';
+                if (slot.status === 'closed') { seats.textContent = 'closed'; }
+                else if (slot.status === 'passed') { seats.textContent = 'passed'; }
+                else if (slot.seatsLeft === 0) { seats.textContent = 'full'; }
+                else { seats.textContent = slot.seatsLeft + ' free'; }
+
+                li.appendChild(time);
+                li.appendChild(bar);
+                li.appendChild(seats);
+                return li;
+            }
+
+            function repaint(data) {
+                panelError.hidden = true;
+
+                // The heading must follow the chosen day, not the last page load.
+                if (data.dateLabel) { panelTitle.textContent = data.dateLabel; }
+
+                var closed = !!data.closedReason;
+                closedNote.textContent = closed ? data.closedReason : '';
+                closedNote.hidden = !closed;
+                slotsWrap.hidden = closed;
+
+                if (!closed) {
+                    slotsList.textContent = '';
+                    (data.slots || []).forEach(function (slot) {
+                        slotsList.appendChild(buildRow(slot));
+                    });
+                }
+            }
+
+            function refreshSeats() {
+                if (!dateInput.value) { return; }
+                fetch('/reservations/availability?date=' + encodeURIComponent(dateInput.value), {
+                    headers: { 'Accept': 'application/json' },
+                    credentials: 'same-origin'
+                }).then(function (response) {
+                    if (!response.ok) { throw new Error('HTTP ' + response.status); }
+                    return response.json();
+                }).then(repaint).catch(function (error) {
+                    // Keep the last rendered seats and say so, rather than failing silently.
+                    panelError.textContent = 'Could not refresh the seats for that day. '
+                        + 'You can still submit and we will check availability.';
+                    panelError.hidden = false;
+                    // Logged for whoever maintains this page; harmless for customers.
+                    console.warn('Availability refresh failed:', error);
+                });
+            }
+
+            dateInput.addEventListener('change', function () {
+                showHours();
+                refreshSeats();
             });
+
+            showHours();   // the form opens with a date already chosen, so describe it now
         });
     </script>
 
