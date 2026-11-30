@@ -9,12 +9,17 @@ import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
+import static org.mockito.ArgumentMatchers.eq;
 
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.List;
 import java.util.Optional;
+import java.util.Map;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -26,12 +31,16 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.ui.ExtendedModelMap;
 import org.springframework.ui.Model;
 import org.springframework.web.servlet.view.InternalResourceViewResolver;
+import org.springframework.http.ResponseEntity;
 
 import group3.la_panchina.models.Booking;
 import group3.la_panchina.models.BookingSettings;
 import group3.la_panchina.models.User;
 import group3.la_panchina.repositories.BookingRepository;
 import group3.la_panchina.repositories.BookingSettingsRepository;
+import group3.la_panchina.models.BookingAvailability;
+
+
 
 public class ReservationControllerTest {
 
@@ -326,5 +335,198 @@ public class ReservationControllerTest {
 
         assertEquals("redirect:/reservations?success=true", view);
         verify(bookingRepository).save(booking);
+    }
+
+    // ---------- helper for the availability tests ----------
+
+    /** Finds the row for a given clock hour, so tests do not depend on row order. */
+    private BookingAvailability slotAt(List<BookingAvailability> slots, int hour) {
+        for (BookingAvailability s : slots) {
+            if (s.getHour() == hour) { return s; }
+        }
+        throw new AssertionError("No slot for hour " + hour);
+    }
+
+    @SuppressWarnings("unchecked")
+    private List<BookingAvailability> slotsFrom(ResponseEntity<Map<String, Object>> response) {
+        return (List<BookingAvailability>) response.getBody().get("slots");
+    }
+
+    // ---------- Story 2.9: capacity is shared across one clock hour ----------
+
+    // FAILURE: a 19:30 booking must see the seats already held by a 19:00 booking
+    @Test
+    void CapacityIsSharedAcrossTheSameClockHour() {
+        BookingSettings settings = new BookingSettings();
+        settings.setMaxCoversPerSlot(6);
+        when(bookingSettingsRepository.findById(1L)).thenReturn(Optional.of(settings));
+
+        LocalDate date = nextOpenDate();
+        Booking earlier = validBooking();
+        earlier.setDate(date);
+        earlier.setTime(LocalTime.of(19, 0));
+        earlier.setPartySize(4);
+        earlier.setStatus("pending");
+        when(bookingRepository.findByDateAndTimeGreaterThanEqualAndTimeLessThan(
+                eq(date), eq(LocalTime.of(19, 0)), eq(LocalTime.of(20, 0))))
+                .thenReturn(List.of(earlier));
+
+        Booking attempt = validBooking();
+        attempt.setDate(date);
+        attempt.setTime(LocalTime.of(19, 30));   // different minute, same hour
+        attempt.setPartySize(4);
+
+        Model model = new ExtendedModelMap();
+        String view = reservationController.submitBooking(attempt, sessionFor(customer(1L)), model);
+
+        assertEquals("reservations", view);
+        assertTrue(String.valueOf(model.getAttribute("errorMessage")).contains("only 2"));
+        verify(bookingRepository, never()).save(any());
+    }
+
+    // SUCCESS: cancelling releases the seats, so a cancelled booking holds nothing
+    @Test
+    void CancelledBookingsDoNotHoldSeats() {
+        BookingSettings settings = new BookingSettings();
+        settings.setMaxCoversPerSlot(6);
+        when(bookingSettingsRepository.findById(1L)).thenReturn(Optional.of(settings));
+
+        Booking cancelled = validBooking();
+        cancelled.setPartySize(6);
+        cancelled.setStatus("cancelled");
+        when(bookingRepository.findByDateAndTimeGreaterThanEqualAndTimeLessThan(any(), any(), any()))
+                .thenReturn(List.of(cancelled));
+
+        Booking attempt = validBooking();
+        attempt.setPartySize(6);
+
+        Model model = new ExtendedModelMap();
+        String view = reservationController.submitBooking(attempt, sessionFor(customer(1L)), model);
+
+        assertEquals("redirect:/reservations?success=true", view);
+        verify(bookingRepository).save(attempt);
+    }
+
+    // ---------- Story 2.15: the availability feed ----------
+
+    // SUCCESS: one row per bookable hour, ending at the day's last booking hour
+    @Test
+    void AvailabilityFeedCoversEveryBookableHour() {
+        LocalDate date = nextOpenDate();
+
+        ResponseEntity<Map<String, Object>> response =
+                reservationController.availability(date.toString(), sessionFor(customer(1L)));
+
+        assertEquals(200, response.getStatusCode().value());
+        assertEquals("", response.getBody().get("closedReason"));
+
+        List<BookingAvailability> slots = slotsFrom(response);
+        int lastHour = date.getDayOfWeek() == DayOfWeek.SUNDAY ? 19 : 21;
+        assertEquals(lastHour - 8 + 1, slots.size());
+        assertEquals("08:00", slots.get(0).getTime());
+    }
+
+    // FAILURE: a closed weekday explains itself instead of returning bookable rows
+    @Test
+    void AvailabilityFeedMarksMondayClosed() {
+        LocalDate monday = LocalDate.now().with(DayOfWeek.MONDAY).plusWeeks(1);
+
+        ResponseEntity<Map<String, Object>> response =
+                reservationController.availability(monday.toString(), sessionFor(customer(1L)));
+
+        assertEquals(200, response.getStatusCode().value());
+        assertEquals("We are closed on Mondays.", response.getBody().get("closedReason"));
+        for (BookingAvailability s : slotsFrom(response)) {
+            assertFalse(s.isBookable());
+        }
+    }
+
+    // FAILURE: guests get 401 and a malformed date gets 400, never a 500
+    @Test
+    void AvailabilityFeedRejectsGuestsAndBadDates() {
+        assertEquals(401, reservationController
+                .availability(LocalDate.now().toString(), new MockHttpSession()).getStatusCode().value());
+        assertEquals(400, reservationController
+                .availability("not-a-date", sessionFor(customer(1L))).getStatusCode().value());
+    }
+
+    // SUCCESS: the feed subtracts seats already held in that hour
+    @Test
+    void AvailabilityFeedSubtractsBookedSeats() {
+        BookingSettings settings = new BookingSettings();
+        settings.setMaxCoversPerSlot(10);
+        when(bookingSettingsRepository.findById(1L)).thenReturn(Optional.of(settings));
+
+        LocalDate date = nextOpenDate();
+        Booking held = validBooking();
+        held.setDate(date);
+        held.setTime(LocalTime.of(12, 0));
+        held.setPartySize(4);
+        held.setStatus("confirmed");
+        when(bookingRepository.findByDateAndTimeGreaterThanEqualAndTimeLessThan(
+                eq(date), eq(LocalTime.of(12, 0)), eq(LocalTime.of(13, 0))))
+                .thenReturn(List.of(held));
+
+        List<BookingAvailability> slots = slotsFrom(
+                reservationController.availability(date.toString(), sessionFor(customer(1L))));
+
+        assertEquals(6, slotAt(slots, 12).getSeatsLeft());
+        assertEquals(10, slotAt(slots, 13).getSeatsLeft());   // neighbouring hour untouched
+    }
+
+    // SUCCESS: hours already begun today are not bookable; later hours still are.
+    // Asserted as a property so the test is correct at any time of day it runs.
+    @Test
+    void TodaysStartedHoursAreNotBookable() {
+        assumeTrue(LocalDate.now().getDayOfWeek() != DayOfWeek.MONDAY,
+                "today is a closed weekday, so every hour is unavailable anyway");
+
+        int currentHour = LocalTime.now().getHour();
+        List<BookingAvailability> slots = slotsFrom(
+                reservationController.availability(LocalDate.now().toString(), sessionFor(customer(1L))));
+
+        for (BookingAvailability s : slots) {
+            if (s.getHour() <= currentHour) {
+                assertFalse(s.isBookable(), "hour " + s.getHour() + " has already started");
+            } else {
+                assertTrue(s.isBookable(), "hour " + s.getHour() + " is still ahead");
+            }
+        }
+    }
+
+    // ---------- Story 2.15: the bug fix -- an hour already begun cannot be booked ----------
+
+    @Test
+    void BookingAnHourAlreadyStartedTodayIsRejected() {
+        // 08:00 is always inside opening hours; it has certainly begun once it is 09:00.
+        assumeTrue(LocalTime.now().getHour() >= 9, "no opening hour has started yet today");
+        assumeTrue(LocalDate.now().getDayOfWeek() != DayOfWeek.MONDAY, "restaurant closed today");
+
+        Booking attempt = validBooking();
+        attempt.setDate(LocalDate.now());
+        attempt.setTime(LocalTime.of(8, 0));
+
+        Model model = new ExtendedModelMap();
+        String view = reservationController.submitBooking(attempt, sessionFor(customer(1L)), model);
+
+        assertEquals("reservations", view);
+        assertTrue(String.valueOf(model.getAttribute("errorMessage")).contains("already started"));
+        verify(bookingRepository, never()).save(any());
+    }
+
+    // ---------- Story 2.15: guards the fix for the wiped input boxes ----------
+
+    // The form must always arrive with its own values and a populated panel,
+    // otherwise the date/time boxes render empty.
+    @Test
+    void BookingFormArrivesWithPanelAndPrefilledValues() throws Exception {
+        mockMvc.perform(get("/reservations").session(sessionFor(customer(1L))))
+                .andExpect(status().isOk())
+                .andExpect(model().attributeExists("availability"))
+                .andExpect(model().attributeExists("availabilityDateLabel"))
+                .andExpect(model().attributeExists("closedReason"))
+                .andExpect(model().attributeExists("formDate"))
+                .andExpect(model().attributeExists("formTime"))
+                .andExpect(model().attribute("formParty", 2));
     }
 }
