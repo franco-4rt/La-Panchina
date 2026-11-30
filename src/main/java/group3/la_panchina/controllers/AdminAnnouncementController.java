@@ -45,7 +45,7 @@ public class AdminAnnouncementController {
                         BindingResult result, HttpSession session, Model model) {
         if (notAdmin(session)) return "redirect:/login";
         if (result.hasErrors()){
-            model.addAttribute("announcement", repo.findAllByOrderByCreatedAtDesc());
+            model.addAttribute("announcements", repo.findAllByOrderByCreatedAtDesc());
             return "adminAnnouncements";
         }
         announcement.setId(null);
@@ -55,7 +55,7 @@ public class AdminAnnouncementController {
 
     @PostMapping("/delete/{id}")
     public String delete(@PathVariable Long id, HttpSession session) {
-        if(notAdmin(session)) return "redirec:/login";
+        if(notAdmin(session)) return "redirect:/login";
         repo.deleteById(id);
         return "redirect:/admin/announcements";
     }

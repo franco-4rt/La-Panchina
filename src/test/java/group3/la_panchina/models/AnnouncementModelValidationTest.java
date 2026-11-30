@@ -38,7 +38,7 @@ class AnnouncementModelValidationTest {
 
     @Test 
     void constructorStoresTheMessage() {
-        assertEquals("closed Monday", new AnnouncementModel("Closed Monday").getMessage());
+        assertEquals("Closed Monday", new AnnouncementModel("Closed Monday").getMessage());
     }
 
     @Test 

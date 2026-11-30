@@ -60,8 +60,8 @@ class AdminAnnouncementControllerTest {
     }
 
     @Test 
-    void liustRedirectsToLoginForCustomer() throws Exception {
-        mockMvc.perform(get("/admin/anouncements").session(sessionFor("CUSTOMER")))
+    void listRedirectsToLoginForCustomer() throws Exception {
+        mockMvc.perform(get("/admin/announcements").session(sessionFor("CUSTOMER")))
             .andExpect(redirectedUrl("/login"));
         verifyNoInteractions(repo);
     }
