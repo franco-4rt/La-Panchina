@@ -1,7 +1,10 @@
 package group3.la_panchina.controllers;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import org.junit.jupiter.api.Test;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
@@ -21,7 +24,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
 import group3.la_panchina.models.Review;
+import group3.la_panchina.models.ReviewReaction;
 import group3.la_panchina.models.User;
+import group3.la_panchina.repositories.ReviewReactionRepository;
 import group3.la_panchina.repositories.ReviewRepository;
 
 @WebMvcTest(ReviewController.class)
@@ -33,6 +38,9 @@ class ReviewControllerTest {
     @MockitoBean
     private ReviewRepository reviewRepo;
 
+    @MockitoBean
+    private ReviewReactionRepository reactionRepo;
+
     // Creates a customer to simulate a logged-in user.
     private User createCustomer() {
         return new User("Test Customer", "customer@email.com", "password", "CUSTOMER");
@@ -40,7 +48,9 @@ class ReviewControllerTest {
 
     // Creates a sample review associated with a given customer.
     private Review createReview(User user) {
-        return new Review(user, "Great food!", 5);
+        Review rev =  new Review(user, "Great food!", 5);
+        rev.setRId(1L);
+        return rev;
     }
 
     //Tests whether guests can view the public reviews page.
@@ -49,13 +59,13 @@ class ReviewControllerTest {
     void testSeeReviewsAsGuest() throws Exception {
         List<Review> reviews = List.of();
 
-        when(reviewRepo.findAll()).thenReturn(reviews);
+        when(reviewRepo.findAll(Sort.by(Sort.Order.desc("pinned")))).thenReturn(reviews);
         mockMvc.perform(get("/reviews"))
         .andExpect(status().isOk())
         .andExpect(view().name("customers/review/reviews"))
         .andExpect(model().attribute("reviews", reviews))
         .andExpect(model().attribute("hasReview", false));
-        verify(reviewRepo).findAll();
+        verify(reviewRepo).findAll(Sort.by(Sort.Order.desc("pinned")));
         verify(reviewRepo, never()).findByAppUser(any());
     }
 
@@ -270,7 +280,7 @@ class ReviewControllerTest {
         verify(reviewRepo, never()).save(any());
     }
 
-//iteration 2 test
+//iteration 2 test/ ITERATION 3 Changed all sorting criteria so did the tests
 
     //Check that guests(Not logged in user) can use the Sorting option 
     // for reviews(Ascending by when it was last updated)
@@ -279,7 +289,7 @@ class ReviewControllerTest {
         List<Review> reviews = List.of(createReview(createCustomer()));
 
         when(reviewRepo.findAll(
-            Sort.by(Sort.Direction.ASC, "updatedAt")
+            Sort.by(Sort.Order.desc("pinned"),Sort.Order.asc("updatedAt"))
         )).thenReturn(reviews);
 
         mockMvc.perform(get("/reviews")
@@ -288,7 +298,7 @@ class ReviewControllerTest {
         .andExpect(view().name("customers/review/reviews"))
         .andExpect(model().attribute("currentSort", "timeAsc"));
         verify(reviewRepo).findAll(
-            Sort.by(Sort.Direction.ASC, "updatedAt")
+            Sort.by(Sort.Order.desc("pinned"),Sort.Order.asc("updatedAt"))
         );
     }
     //Check that guests(Not logged in user) can use the Sorting option 
@@ -298,7 +308,7 @@ class ReviewControllerTest {
         List<Review> reviews = List.of(createReview(createCustomer()));
 
         when(reviewRepo.findAll(
-            Sort.by(Sort.Direction.DESC, "updatedAt")
+            Sort.by(Sort.Order.desc("pinned"),Sort.Order.desc("updatedAt"))
         )).thenReturn(reviews);
 
         mockMvc.perform(get("/reviews")
@@ -307,7 +317,7 @@ class ReviewControllerTest {
         .andExpect(view().name("customers/review/reviews"))
         .andExpect(model().attribute("currentSort", "timeDesc"));
         verify(reviewRepo).findAll(
-            Sort.by(Sort.Direction.DESC, "updatedAt")
+            Sort.by(Sort.Order.desc("pinned"),Sort.Order.desc( "updatedAt"))
         );
     }
     //Check that guests(Not logged in user) can use the Sorting option 
@@ -317,7 +327,7 @@ class ReviewControllerTest {
         List<Review> reviews = List.of(createReview(createCustomer()));
 
         when(reviewRepo.findAll(
-            Sort.by(Sort.Direction.ASC, "rating")
+            Sort.by(Sort.Order.desc("pinned"),Sort.Order.asc("rating"))
         )).thenReturn(reviews);
 
         mockMvc.perform(get("/reviews")
@@ -326,7 +336,7 @@ class ReviewControllerTest {
         .andExpect(view().name("customers/review/reviews"))
         .andExpect(model().attribute("currentSort", "ratingAsc"));
         verify(reviewRepo).findAll(
-            Sort.by(Sort.Direction.ASC, "rating")
+            Sort.by(Sort.Order.desc("pinned"),Sort.Order.asc("rating"))
         );
     }
 
@@ -337,7 +347,7 @@ class ReviewControllerTest {
         List<Review> reviews = List.of(createReview(createCustomer()));
 
         when(reviewRepo.findAll(
-            Sort.by(Sort.Direction.DESC, "rating")
+            Sort.by(Sort.Order.desc("pinned"),Sort.Order.desc( "rating"))
         )).thenReturn(reviews);
 
         mockMvc.perform(get("/reviews")
@@ -346,7 +356,7 @@ class ReviewControllerTest {
         .andExpect(view().name("customers/review/reviews"))
         .andExpect(model().attribute("currentSort", "ratingDesc"));
         verify(reviewRepo).findAll(
-            Sort.by(Sort.Direction.DESC, "rating")
+            Sort.by(Sort.Order.desc("pinned"),Sort.Order.desc( "rating"))
         );
     }
 
@@ -359,7 +369,10 @@ class ReviewControllerTest {
 
         when(reviewRepo.findByAppUser(customer)).thenReturn(null);
         when(reviewRepo.findAll(
-            Sort.by(Sort.Direction.ASC, "updatedAt")
+            Sort.by(
+                Sort.Order.desc("pinned"),
+                Sort.Order.asc("updatedAt")
+            )
         )).thenReturn(reviews);
 
         mockMvc.perform(get("/reviews")
@@ -368,8 +381,9 @@ class ReviewControllerTest {
         .andExpect(status().isOk())
         .andExpect(view().name("customers/review/reviews"))
         .andExpect(model().attribute("currentSort", "timeAsc"));
+
         verify(reviewRepo).findAll(
-            Sort.by(Sort.Direction.ASC, "updatedAt")
+            Sort.by(Sort.Order.desc("pinned"),Sort.Order.asc("updatedAt"))
         );
     }
 
@@ -382,7 +396,7 @@ class ReviewControllerTest {
 
         when(reviewRepo.findByAppUser(customer)).thenReturn(null);
         when(reviewRepo.findAll(
-            Sort.by(Sort.Direction.DESC, "updatedAt")
+            Sort.by(Sort.Order.desc("pinned"),Sort.Order.desc("updatedAt"))
         )).thenReturn(reviews);
 
         mockMvc.perform(get("/reviews")
@@ -392,7 +406,7 @@ class ReviewControllerTest {
         .andExpect(view().name("customers/review/reviews"))
         .andExpect(model().attribute("currentSort", "timeDesc"));
         verify(reviewRepo).findAll(
-            Sort.by(Sort.Direction.DESC, "updatedAt")
+            Sort.by(Sort.Order.desc("pinned"),Sort.Order.desc("updatedAt"))
         );
     }
 
@@ -405,7 +419,7 @@ class ReviewControllerTest {
 
         when(reviewRepo.findByAppUser(customer)).thenReturn(null);
         when(reviewRepo.findAll(
-            Sort.by(Sort.Direction.ASC, "rating")
+            Sort.by(Sort.Order.desc("pinned"),Sort.Order.asc("rating"))
         )).thenReturn(reviews);
 
         mockMvc.perform(get("/reviews")
@@ -415,7 +429,7 @@ class ReviewControllerTest {
         .andExpect(view().name("customers/review/reviews"))
         .andExpect(model().attribute("currentSort", "ratingAsc"));
         verify(reviewRepo).findAll(
-            Sort.by(Sort.Direction.ASC, "rating")
+            Sort.by(Sort.Order.desc("pinned"),Sort.Order.asc("rating"))
         );
     }
 
@@ -428,7 +442,7 @@ class ReviewControllerTest {
 
         when(reviewRepo.findByAppUser(customer)).thenReturn(null);
         when(reviewRepo.findAll(
-            Sort.by(Sort.Direction.DESC, "rating")
+            Sort.by(Sort.Order.desc("pinned"), Sort.Order.desc( "rating"))
         )).thenReturn(reviews);
 
         mockMvc.perform(get("/reviews")
@@ -438,8 +452,193 @@ class ReviewControllerTest {
         .andExpect(view().name("customers/review/reviews"))
         .andExpect(model().attribute("currentSort", "ratingDesc"));
         verify(reviewRepo).findAll(
-            Sort.by(Sort.Direction.DESC, "rating")
+            Sort.by(Sort.Order.desc("pinned"),Sort.Order.desc("rating"))
         );
+    }
+
+//--------------iteration 3:--------------------------------------
+
+    // Checks that a logged-in user can like a review.
+    @Test
+    void testCustomerCanLikeReview() throws Exception {
+        User customer = createCustomer();
+        Review review = createReview(createCustomer());
+        review.setRId(1L);
+
+        when(reviewRepo.findById(1L)).thenReturn(Optional.of(review));
+        when(reactionRepo.findByReviewAndReviewUser(review, customer))
+            .thenReturn(Optional.empty());
+
+        mockMvc.perform(post("/reviews/1/reaction")
+            .sessionAttr("session_user", customer)
+            .param("reaction", "LIKE"))
+            .andExpect(status().is3xxRedirection())
+            .andExpect(redirectedUrl("/reviews"));
+
+        verify(reactionRepo).save(argThat(reaction ->
+            reaction.getReview() == review
+            && reaction.getReviewUser() == customer
+            && reaction.getReaction() == ReviewReaction.ReactionType.LIKE
+        ));
+    }
+
+    // Checks that a logged-in user can dislike a review.
+    @Test
+    void testCustomerCanDislikeReview() throws Exception {
+        User customer = createCustomer();
+        Review review = createReview(createCustomer());
+        review.setRId(1L);
+
+        when(reviewRepo.findById(1L)).thenReturn(Optional.of(review));
+        when(reactionRepo.findByReviewAndReviewUser(review, customer))
+            .thenReturn(Optional.empty());
+
+        mockMvc.perform(post("/reviews/1/reaction")
+            .sessionAttr("session_user", customer)
+            .param("reaction", "DISLIKE"))
+            .andExpect(status().is3xxRedirection())
+            .andExpect(redirectedUrl("/reviews"));
+
+        verify(reactionRepo).save(argThat(reaction ->
+            reaction.getReview() == review
+            && reaction.getReviewUser() == customer
+            && reaction.getReaction() == ReviewReaction.ReactionType.DISLIKE
+        ));
+    }
+
+    // Checks that a guest(Non-logged in user) can add a reaction to a review
+    @Test
+    void testGuestCannotReactToReview() throws Exception {
+        mockMvc.perform(post("/reviews/1/reaction")
+            .param("reaction", "LIKE"))
+            .andExpect(status().is3xxRedirection())
+            .andExpect(redirectedUrl("/login"));
+
+        verify(reactionRepo, never()).save(any());
+    }
+
+    // Checks that clicking Like again removes the user's existing Like.
+    @Test
+    void testClickingLikeAgainRemovesLike() throws Exception {
+        User customer = createCustomer();
+        Review review = createReview(createCustomer());
+
+        //create a new reaction to use
+        ReviewReaction existingReaction = new ReviewReaction( review, customer,
+            ReviewReaction.ReactionType.LIKE);
+
+        //Simulate db calls and tell what the simulation should do 
+        when(reviewRepo.findById(1L)).thenReturn(Optional.of(review));
+        when(reactionRepo.findByReviewAndReviewUser(review, customer))
+        .thenReturn(Optional.of(existingReaction));
+
+        mockMvc.perform(post("/reviews/1/reaction")
+            .sessionAttr("session_user", customer)
+            .param("reaction", "LIKE"))
+            .andExpect(status().is3xxRedirection())
+            .andExpect(redirectedUrl("/reviews"));
+        verify(reactionRepo).delete(existingReaction);
+    }
+
+    // Checks that clicking Dislike again removes the user's existing Dislike.
+    @Test
+    void testClickingDislikeAgainRemovesDislike() throws Exception {
+        User customer = createCustomer();
+        Review review = createReview(createCustomer());
+
+        ReviewReaction existingReaction = new ReviewReaction( review, customer,
+            ReviewReaction.ReactionType.DISLIKE);
+
+        when(reviewRepo.findById(1L)).thenReturn(Optional.of(review));
+        when(reactionRepo.findByReviewAndReviewUser(review, customer))
+        .thenReturn(Optional.of(existingReaction));
+
+        mockMvc.perform(post("/reviews/1/reaction")
+            .sessionAttr("session_user", customer)
+            .param("reaction", "DISLIKE"))
+            .andExpect(status().is3xxRedirection())
+            .andExpect(redirectedUrl("/reviews"));
+        verify(reactionRepo).delete(existingReaction);
+    }
+
+    // Checks that a user's Like changes to a Dislike when the opposite reaction is selected.
+    @Test
+    void testCustomerCanChangeLikeToDislike() throws Exception {
+        User customer = createCustomer();
+        Review review = createReview(createCustomer());
+
+        ReviewReaction existingReaction = new ReviewReaction( review, customer,
+            ReviewReaction.ReactionType.LIKE);
+
+        when(reviewRepo.findById(1L)).thenReturn(Optional.of(review));
+        when(reactionRepo.findByReviewAndReviewUser(review, customer))
+        .thenReturn(Optional.of(existingReaction));
+
+        mockMvc.perform(post("/reviews/1/reaction")
+            .sessionAttr("session_user", customer)
+            .param("reaction", "DISLIKE"))
+            .andExpect(status().is3xxRedirection())
+            .andExpect(redirectedUrl("/reviews"));
+
+        assertEquals(
+            ReviewReaction.ReactionType.DISLIKE, existingReaction.getReaction()
+        );
+
+        verify(reactionRepo).save(existingReaction);
+    }
+
+    // Checks that a user's Dislike changes to a Like when the opposite reaction is selected.
+    @Test
+    void testCustomerCanChangeDislikeToLike() throws Exception {
+        User customer = createCustomer();
+        Review review = createReview(createCustomer());
+
+        ReviewReaction existingReaction = new ReviewReaction( review, customer,
+            ReviewReaction.ReactionType.DISLIKE);
+
+        when(reviewRepo.findById(1L)).thenReturn(Optional.of(review));
+        when(reactionRepo.findByReviewAndReviewUser(review, customer))
+        .thenReturn(Optional.of(existingReaction));
+
+        mockMvc.perform(post("/reviews/1/reaction")
+            .sessionAttr("session_user", customer)
+            .param("reaction", "LIKE"))
+            .andExpect(status().is3xxRedirection())
+            .andExpect(redirectedUrl("/reviews"));
+
+        assertEquals(
+            ReviewReaction.ReactionType.LIKE, existingReaction.getReaction()
+        );
+
+        verify(reactionRepo).save(existingReaction);
+    }
+
+    // Checks that reviews can be sorted by the number of Likes received(Most relevant).
+    @Test
+    void testGuestCanSortReviewsByMostRelevant() throws Exception {
+        Review review1 = createReview(createCustomer());
+        Review review2 = createReview(createCustomer());
+
+        when(reviewRepo.findAll()).thenReturn(
+            new ArrayList<>(List.of(review1, review2)));
+
+        when(reactionRepo.countByReviewAndReaction(review1, ReviewReaction.ReactionType.LIKE))
+        .thenReturn(2L);
+
+        when(reactionRepo.countByReviewAndReaction(review2, ReviewReaction.ReactionType.LIKE))
+            .thenReturn(5L);
+
+        when(reactionRepo.countByReviewAndReaction(review1, ReviewReaction.ReactionType.DISLIKE))
+        .thenReturn(0L);
+
+        when(reactionRepo.countByReviewAndReaction(review2, ReviewReaction.ReactionType.DISLIKE))
+        .thenReturn(1L);
+
+        mockMvc.perform(get("/reviews")
+            .param("sort", "relevanceDesc"))
+            .andExpect(status().isOk())
+            .andExpect(view().name("customers/review/reviews"))
+            .andExpect(model().attribute("currentSort", "relevanceDesc"));
     }
 
 }

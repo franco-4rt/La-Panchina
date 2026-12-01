@@ -6,10 +6,9 @@
     <title>Review Management</title>
     <link rel="icon" type="image/jpeg" th:href="@{/images/logo.jpg}" href="../static/images/logo.jpg">
     <link rel="stylesheet" th:href="@{/css/style.css}">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
 </head>
 <body>
-
-    <body>
     <!-- Navigation Bar -->
     <header class="site-header">
         <div class="container">
@@ -27,60 +26,183 @@
         </div>
     </header>
 
-    <!--form taken from customers review-->
-    <form th:action="@{/admin/reviews}" method="get">
-        <label for="sort">Sort reviews:</label>
-        <select id="sort" name="sort" onchange="this.form.submit()">
-            <option value="none" th:selected="${currentSort == 'none'}">
-                None
-            </option>
+    <!-- Review Statistics -->
+    <section class="container">
+        <h2>Review Statistics</h2>
+        <div class="management-card">
+            <!-- Average Rating -->
+            <div>
+                <h3>Average Rating</h3>
+                <p>
+                    <strong th:text="${#numbers.formatDecimal(averageRating, 1, 2)}">
+                        <!--#numbers.formatDecimal is a style so the text is displyed as a number with
+                        decimal point. At least one number before the decimal point, and 2 decimal numbers
+                        after it.-->
+                        0.00
+                    </strong>
+                    / 5
+                </p>
+                <p>
+                    Total reviews:
+                    <strong th:text="${totalReviews}">
+                        0
+                    </strong>
+                </p>
+            </div>
 
-            <option value="timeAsc" th:selected="${currentSort == 'timeAsc'}">
-                Time ↑
-            </option>
+            <!-- Rating Distribution -->
+            <div>
+                <h3>Rating Distribution</h3>
+                <p>
+                    <i class="fa-solid fa-star"></i>
+                    5 stars:
+                    <strong th:text="${ratingCounts[4]}">0</strong>
+                    (
+                    <span
+                        th:text="${#numbers.formatDecimal(ratingPercentages[4], 1, 1)}">
+                        0.0
+                    </span>
+                    %)
+                </p>
+                <p>
+                    <i class="fa-solid fa-star"></i>
+                    4 stars:
+                    <strong th:text="${ratingCounts[3]}">0</strong>
+                    (
+                    <span
+                        th:text="${#numbers.formatDecimal(ratingPercentages[3], 1, 1)}">
+                        0.0
+                    </span>
+                    %)
+                </p>
+                <p>
+                    <i class="fa-solid fa-star"></i>
+                    3 stars:
+                    <strong th:text="${ratingCounts[2]}">0</strong>
+                    (
+                    <span
+                        th:text="${#numbers.formatDecimal(ratingPercentages[2], 1, 1)}">
+                        0.0
+                    </span>
+                    %)
+                </p>
+                <p>
+                    <i class="fa-solid fa-star"></i>
+                    2 stars:
+                    <strong th:text="${ratingCounts[1]}">0</strong>
+                    (
+                        <span
+                        th:text="${#numbers.formatDecimal(ratingPercentages[1], 1, 1)}">
+                        0.0
+                    </span>
+                    %)
+                </p>
+                <p>
+                    <i class="fa-solid fa-star"></i>
+                    1 star:
+                    <strong th:text="${ratingCounts[0]}">0</strong>
+                    (<span
+                        th:text="${#numbers.formatDecimal(ratingPercentages[0], 1, 1)}">
+                        0.0
+                    </span>%)
+                </p>
+            </div>
+        </div>
 
-            <option value="timeDesc" th:selected="${currentSort == 'timeDesc'}">
-                Time ↓
-            </option>
+    </section>
 
-            <option value="ratingAsc" th:selected="${currentSort == 'ratingAsc'}">
-                Rating ↑
-            </option>
+    <section class="container">
+        <div>
+            <h2>Review Table</h2>
+            <!--form taken from customers review-->
+            <form th:action="@{/admin/reviews}" method="get">
+                <label for="sort">Sort reviews:</label>
+                <select id="sort" name="sort" onchange="this.form.submit()">
+                    <option value="none" th:selected="${currentSort == 'none'}">
+                        None
+                    </option>
 
-            <option value="ratingDesc" th:selected="${currentSort == 'ratingDesc'}">
-                Rating ↓
-            </option>
+                    <option value="timeAsc" th:selected="${currentSort == 'timeAsc'}">
+                        Time ↑
+                    </option>
 
-        </select>
-    </form>
+                    <option value="timeDesc" th:selected="${currentSort == 'timeDesc'}">
+                        Time ↓
+                    </option>
 
-    <table class="admin-table">
-        <thead>
-            <tr>
-                <th>ID</th>
-                <th>USER</th>
-                <th>RATING</th>
-                <th>COMMENT</th>
-                <th>DATE SUBMMITED</th>
-                <th>DATE UPDATED</th>
-                <th>ACTIONS</th>
-            </tr>
-        </thead>
-        <tbody>
-            <tr th:each="review :${reviews}">
-                <td th:text="${review.rid}"></td>
-                <td th:text="${review.appUser.name}"></td>
-                <td th:text="${review.rating} + '/5'"></td>
-                <td th:text="${review.comment}"></td>
-                <td th:text="${review.createdAt}"></td>
-                <td th:text="${review.updatedAt}"></td>
-                <td>
-                    <a class="btn btn-primary" 
-                    th:href="@{/admin/delete/{rid}(rid=${review.rid})}">DELETE</a>
-                </td>
-            </tr>
-        </tbody>
-    </table>
+                    <option value="ratingAsc" th:selected="${currentSort == 'ratingAsc'}">
+                        Rating ↑
+                    </option>
+
+                    <option value="ratingDesc" th:selected="${currentSort == 'ratingDesc'}">
+                        Rating ↓
+                    </option>
+
+                    <option value="relevanceDesc" th:selected="${currentSort == 'relevanceDesc'}">
+                        Most Relevant
+                    </option>
+
+                </select>
+            </form>
+        </div>
+
+        <div class="admin-table-wrapp">
+            <table class="admin-table">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>USER</th>
+                        <th>RATING</th>
+                        <th>COMMENT</th>
+                        <th>LIKES</th>
+                        <th>DISLIKES</th>
+                        <th>DATE SUBMMITED</th>
+                        <th>DATE UPDATED</th>
+                        <th>ACTIONS</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:each="review :${reviews}">
+                        <td th:text="${review.rid}"></td>
+                        <td th:text="${review.appUser.name}"></td>
+                        <td th:text="${review.rating} + '/5'"></td>
+                        <td th:text="${review.comment}"></td>
+                        <td>
+                            <i class="fa-solid fa-thumbs-up"></i>
+                            <span th:text="${likeCounts[review.rid]}">
+                                0
+                            </span>
+                        </td>
+                        <td>
+                            <i class="fa-solid fa-thumbs-down"></i>
+                            <span th:text="${dislikeCounts[review.rid]}">
+                                0
+                            </span>
+                        </td>
+                        <td th:text="${review.createdAt}"></td>
+                        <td th:text="${review.updatedAt}"></td>
+                        <td>
+                            <a class="btn btn-primary" 
+                            th:href="@{/admin/delete/{rid}(rid=${review.rid})}">DELETE</a>
+                            <form th:action="@{/admin/reviews/{rid}/pin(rid=${review.rid})}"
+                                method="post"
+                                style="display: inline;">
+
+                                <button type="submit" class="btn btn-primary"
+                                th:text="${review.pinned} ? 'UNPIN' : 'PIN'">
+                                <!--This ternary operator works as following:
+                                "condition ? if-true : if-False"-->
+                                    PIN
+                                </button>
+
+                            </form>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+
     <footer class="site-footer" th:replace="~{index :: footer}"></footer>
 
 </body>

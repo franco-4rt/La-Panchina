@@ -6,6 +6,8 @@
     <title>User Review Page</title>
     <link rel="icon" type="image/jpeg" th:href="@{/images/logo.jpg}" href="../static/images/logo.jpg">
     <link rel="stylesheet" th:href="@{/css/style.css}">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+    <!--Last link is for font awesome thumbs up and down-->
 </head>
 <body>
 
@@ -85,6 +87,10 @@
                     <option value="ratingDesc" th:selected="${currentSort == 'ratingDesc'}">
                         Rating ↓
                     </option>
+                    
+                    <option value="relevanceDesc" th:selected="${currentSort == 'relevanceDesc'}">
+                        Most Relevant
+                    </option>
 
                 </select>
 
@@ -116,9 +122,39 @@
                         Updated:
                         <span th:text="${review.updatedAt}"></span>
                     </small>
+                    <div th:if="${review.pinned}" class="pinned-label">
+                        <i class="fa-solid fa-thumbtack"></i>
+                        <strong>by Administrator</strong>
+                    </div>
+
+                    <!--The liked and disliked part-->
+                    <div>
+                        <form th:action="@{reviews/{rid}/reaction(rid=${review.rid})}" 
+                        method="post" style="display: inline">
+                            <input type="hidden" name="reaction" value="LIKE">
+                            <button type="submit" title="Like this review" class="reaction-button">
+                                <i th:class="${userReactions[review.rid] == T(group3.la_panchina.models.ReviewReaction.ReactionType).LIKE}
+                                ? 'fa-solid fa-thumbs-up reaction-icon' 
+                                : 'fa-regular fa-thumbs-up reaction-icon'"></i>
+                                <!--the ? is the same as if true and the : as else.-->
+                                <span th:text="${likeCounts[review.rid]}">0</span>
+
+                            </button>
+                        </form>
+                        <form th:action="@{reviews/{rid}/reaction(rid=${review.rid})}" 
+                        method="post" style="display: inline">
+                            <input type="hidden" name="reaction" value="DISLIKE">
+                            <button type="submit" title="Dislike this review" class="reaction-button">
+                                    <i th:class="${userReactions[review.rid] == T(group3.la_panchina.models.ReviewReaction.ReactionType).DISLIKE}
+                                        ? 'fa-solid fa-thumbs-down reaction-icon'
+                                        : 'fa-regular fa-thumbs-down reaction-icon'">
+                                    </i>
+                                <span th:text="${dislikeCounts[review.rid]}">0</span>
+                            </button>
+                        </form>
+                    </div>
                 </div>
             </div>
-
         </div>
     </div>
 
