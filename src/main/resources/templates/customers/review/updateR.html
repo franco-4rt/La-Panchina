@@ -71,21 +71,21 @@
                     </div>
                 </div>
 
-                <div class="input-container">
+               <div class="input-container">
                     <label class="input-title" for="comment">Comment:</label>
-                        <input class = "input-box" type="text" id="comment" th:field="*{comment}" name="comment" placeholder="Comment is Optional">
+                        <textarea id="comment" th:field="*{comment}" name="comment" placeholder="Comment is optional..." rows="5">
+                        </textarea>
                         <div th:if="${#fields.hasErrors('comment')}" th:errors="*{comment}" class="text-error">
                         </div>
                 </div>
 
-                <div>
-                    <input class="btn btn-primary" type="submit" value="SEND"></input>
+                <div class="form-buttons">
+                    <a th:href="@{/reviews}" class="btn btn-secondary">Return</a>
+
+                    <button type="submit" class="btn btn-primary">Send</button>
                 </div>
                 
             </form>
-            <div>
-                <a class="btn btn-secondary" th:href="@{/reviews}">Return</a>
-            </div>
         </div>
 
         <!-- Shared Footer -->

@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Closed Days - La Panchina</title>
+    <link rel="icon" type="image/jpeg" th:href="@{/images/logo.jpg}">
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+    <style>
+        /* Page-local styles, prefixed bc- so they cannot collide with the shared stylesheet.
+           Both tables reuse .admin-table from style.css. */
+
+        /* .card in style.css centres its text, which suits menu cards but not a form. */
+        .bc-card { text-align: left; }
+        .bc-intro { color: #6b625d; margin: 0 0 1.5rem; line-height: 1.6; }
+        .bc-group-title { font-family: var(--font-serif); font-size: 1.1rem; margin: 0 0 0.35rem; }
+        .bc-group-note { color: #6b625d; font-size: 0.9rem; margin: 0 0 1.25rem; line-height: 1.5; }
+        .bc-help { margin: 0.5rem 0 0; font-size: 0.9rem; color: #6b625d; line-height: 1.5; }
+        .bc-field { margin-bottom: 1rem; }
+        .bc-remove { background-color: var(--color-terracotta); color: #ffffff; border: none; cursor: pointer; }
+        .bc-empty { text-align: center; padding: 1.5rem; color: #6b625d; }
+        .bc-links { margin-top: 1.5rem; display: flex; gap: 1.25rem; justify-content: center; flex-wrap: wrap; }
+    </style>
+</head>
+<body>
+
+    <header class="site-header" th:replace="~{index :: navbar}"></header>
+
+    <main class="section">
+        <div class="container" style="max-width: 760px;">
+            <h2 class="text-center section-title">Closed Days</h2>
+            <p class="bc-intro">
+                Two kinds of closure. <strong>Weekly</strong> closures repeat every week (Monday is closed
+                by default). <strong>Specific dates</strong> are one-offs such as a private event or a public
+                holiday. Customers see the reason on the booking page and cannot book those days.
+                <strong>Closing a day does not cancel bookings already made for it.</strong>
+                Cancel those by hand from the bookings list if you need to.
+            </p>
+
+            <!-- Feedback banners from the controller's flash attributes -->
+            <div th:if="${successMessage}" class="card" style="background-color:#d4edda; border-color:#c3e6cb; color:#155724; margin-bottom:1.5rem;">
+                <p style="margin:0;"><strong>Done:</strong> <span th:text="${successMessage}"></span></p>
+            </div>
+            <div th:if="${errorMessage}" class="card" style="background-color:#f8d7da; border-color:#f5c6cb; color:#721c24; margin-bottom:1.5rem;">
+                <p style="margin:0;"><strong>Not saved:</strong> <span th:text="${errorMessage}"></span></p>
+            </div>
+
+            <!-- ============ WEEKLY CLOSURES ============ -->
+            <div class="card bc-card" style="margin-bottom:1.5rem;">
+                <h3 class="bc-group-title">Closed every week</h3>
+                <p class="bc-group-note">Repeats on that weekday until you reopen it.</p>
+
+                <table class="admin-table" style="margin-bottom:1.25rem;">
+                    <thead>
+                        <tr>
+                            <th>Weekday</th>
+                            <th>Reason</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr th:each="w : ${weeklyClosures}">
+                            <td th:text="${w.dayOfWeek}">MONDAY</td>
+                            <td th:text="${w.reason}">Regular closing day</td>
+                            <td>
+                                <!-- Reopening is destructive, so confirm first. The controller
+                                     still checks the admin role on the POST itself. -->
+                                <form th:action="@{/admin/bookings/closures/weekly/{id}/delete(id=${w.id})}"
+                                      method="post" style="margin:0;"
+                                      onsubmit="return confirm('Reopen this weekday? Customers will be able to book it every week.');">
+                                    <button type="submit" class="btn-small bc-remove">Reopen</button>
+                                </form>
+                            </td>
+                        </tr>
+                        <tr th:if="${#lists.isEmpty(weeklyClosures)}">
+                            <td colspan="3" class="bc-empty">No weekly closures. The restaurant is open all seven days.</td>
+                        </tr>
+                    </tbody>
+                </table>
+
+                <form th:action="@{/admin/bookings/closures/weekly}" method="post">
+                    <div class="bc-field">
+                        <label class="input-title" for="dayOfWeek">Weekday to close</label>
+                        <!-- TRANSLATION NOTE: these seven labels are user-facing English. -->
+                        <select class="input-box" id="dayOfWeek" name="dayOfWeek" required>
+                            <option value="MONDAY">Monday</option>
+                            <option value="TUESDAY">Tuesday</option>
+                            <option value="WEDNESDAY">Wednesday</option>
+                            <option value="THURSDAY">Thursday</option>
+                            <option value="FRIDAY">Friday</option>
+                            <option value="SATURDAY">Saturday</option>
+                            <option value="SUNDAY">Sunday</option>
+                        </select>
+                        <p class="bc-help">A weekday already listed above must be reopened before you can add it again.</p>
+                    </div>
+
+                    <div class="bc-field">
+                        <label class="input-title" for="weeklyReason">Reason customers will see</label>
+                        <input class="input-box" type="text" id="weeklyReason" name="reason"
+                               maxlength="120" required placeholder="Regular closing day">
+                    </div>
+
+                    <button type="submit" class="btn btn-primary" style="width:100%;">Close this weekday</button>
+                </form>
+            </div>
+
+            <!-- ============ ONE-OFF CLOSED DATES ============ -->
+            <div class="card bc-card" style="margin-bottom:1.5rem;">
+                <h3 class="bc-group-title">Closed on specific dates</h3>
+                <p class="bc-group-note">One-off closures. The weekly rules above still apply on top of these.</p>
+
+                <table class="admin-table" style="margin-bottom:1.25rem;">
+                    <thead>
+                        <tr>
+                            <th>Date</th>
+                            <th>Reason</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr th:each="c : ${closures}">
+                            <td th:text="${c.date}">2026-12-24</td>
+                            <td th:text="${c.reason}">Private event</td>
+                            <td>
+                                <form th:action="@{/admin/bookings/closures/{id}/delete(id=${c.id})}"
+                                      method="post" style="margin:0;"
+                                      onsubmit="return confirm('Reopen this date? Customers will be able to book it again.');">
+                                    <button type="submit" class="btn-small bc-remove">Reopen</button>
+                                </form>
+                            </td>
+                        </tr>
+                        <tr th:if="${#lists.isEmpty(closures)}">
+                            <td colspan="3" class="bc-empty">No extra closed dates.</td>
+                        </tr>
+                    </tbody>
+                </table>
+
+                <form th:action="@{/admin/bookings/closures}" method="post">
+                    <div class="bc-field">
+                        <label class="input-title" for="date">Date to close</label>
+                        <input class="input-box" type="date" id="date" name="date"
+                               th:attr="min=${today}" required>
+                        <p class="bc-help">Today or later. A date that has already passed cannot be closed.</p>
+                    </div>
+
+                    <div class="bc-field">
+                        <label class="input-title" for="reason">Reason customers will see</label>
+                        <input class="input-box" type="text" id="reason" name="reason"
+                               maxlength="120" required placeholder="Private event">
+                    </div>
+
+                    <button type="submit" class="btn btn-primary" style="width:100%;">Close this date</button>
+                </form>
+            </div>
+
+            <div class="bc-links">
+                <a th:href="@{/admin/bookings}" style="font-weight:600;">&larr; All bookings</a>
+                <a th:href="@{/admin/bookings/settings}" style="font-weight:600;">Booking rules</a>
+            </div>
+        </div>
+    </main>
+
+    <footer class="site-footer" th:replace="~{index :: footer}"></footer>
+
+</body>
+</html>

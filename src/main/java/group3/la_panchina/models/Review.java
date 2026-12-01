@@ -2,6 +2,7 @@ package group3.la_panchina.models;
 
 import java.time.LocalDateTime;
 
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -9,7 +10,6 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.OneToOne;
 import jakarta.persistence.PrePersist;
-import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -36,6 +36,10 @@ public class Review {
     @Size(max = 500, message = "Characters must not exceed 500 characters")
     private String comment;
 
+    @Column(nullable = false) //to prevent any accidents/errors this column will not be 
+    // allowed to have a null value.
+    private boolean pinned = false;
+
 
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt; 
@@ -48,8 +52,9 @@ public class Review {
         updatedAt = now;
     }
 
-    @PreUpdate //runs before updating an entity in the database
-    protected void onUpdate(){
+    //iteration 3: update is no longer done automatically as to not disturb the db when changing
+    // the pinned variable.
+    public void onUpdate(){
         updatedAt = LocalDateTime.now();
     }
 
@@ -86,6 +91,10 @@ public class Review {
         return updatedAt;
     }
 
+    public boolean isPinned() {
+        return pinned;
+    }
+
     public void setRId(Long rid) {
         this.rid = rid;
     }
@@ -100,6 +109,10 @@ public class Review {
 
     public void setComment(String comment){
         this.comment = comment;
+    }
+
+    public void setPinned(boolean pinned) {
+        this.pinned = pinned;
     }
 
 

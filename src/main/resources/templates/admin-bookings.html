@@ -20,17 +20,19 @@
 </head>
 <body>
 
+    <!-- Reuse navbar -->
     <header class="site-header" th:replace="~{index :: navbar}"></header>
 
     <main class="section">
         <div class="container">
             <h2 class="text-center section-title">Admin Dashboard: All Bookings</h2>
 
-            <!-- link to the admin-controlled booking rules -->
-            <div class="text-center" style="margin-bottom:1.5rem;">
-                <a th:href="@{/admin/bookings/settings}" class="btn btn-secondary">Booking Settings</a>
+            <!-- Links to the admin-controlled booking rules and the closed days -->
+            <div class="text-center" style="margin-bottom:1.5rem; display:flex; gap:0.75rem; justify-content:center; flex-wrap:wrap;">
+                <a th:href="@{/admin/bookings/settings}" class="btn btn-secondary">Booking Rules</a>
+                <a th:href="@{/admin/bookings/closures}" class="btn btn-secondary">Closed Days</a>
             </div>
-            
+
             <!-- Feedback banners after Confirm / Cancel -->
             <div th:if="${successMessage}" class="card" style="background-color:#d4edda; border-color:#c3e6cb; color:#155724; margin-bottom:1.5rem; text-align:center;">
                 <p style="margin:0;"><strong>Success:</strong> <span th:text="${successMessage}"></span></p>
@@ -53,6 +55,7 @@
                         </tr>
                     </thead>
                     <tbody>
+                        <!-- th:each loops through the list of bookings passed from the controller -->
                         <tr th:each="booking : ${bookings}">
                             <td th:text="${booking.id}"></td>
                             <td th:text="${booking.name}"></td>
@@ -60,11 +63,15 @@
                             <td th:text="${booking.time}"></td>
                             <td th:text="${booking.partySize}"></td>
                             <td>
+                                <!-- Dynamically change text colour based on status -->
                                 <span th:text="${booking.status}"
                                       th:classappend="${booking.status == 'pending' ? 'status-pending' : (booking.status == 'confirmed' ? 'status-confirmed' : 'status-cancelled')}">
                                 </span>
                             </td>
                             <td>
+                                <!-- Both actions stay visible so an admin can always re-assert a
+                                     status. AdminBookingController validates the role and the
+                                     status value on every POST, so this is not the security boundary. -->
                                 <form th:action="@{/admin/bookings/{id}/status(id=${booking.id})}" method="post" style="display:inline;">
                                     <input type="hidden" name="status" value="confirmed">
                                     <button type="submit" class="btn-sm btn-confirm">Confirm</button>
@@ -76,6 +83,7 @@
                             </td>
                         </tr>
 
+                        <!-- Show this row if the database is empty -->
                         <tr th:if="${#lists.isEmpty(bookings)}">
                             <td colspan="7" style="text-align: center; padding: 2rem;">
                                 No bookings found yet.
@@ -87,6 +95,7 @@
         </div>
     </main>
 
+    <!-- Reuse footer -->
     <footer class="site-footer" th:replace="~{index :: footer}"></footer>
 
 </body>

@@ -145,4 +145,39 @@ class ReviewTest {
         assertNotNull(review.getUpdatedAt());
         assertFalse(review.getUpdatedAt().isBefore(originalUpdatedAt));
     }
+
+    //Iteration 3 changes:------------------------------------------------------------------------------------
+
+    // Test that new reviews are not pinned by default.
+    @Test
+    void testReviewIsNotPinnedByDefault() {
+        Review review = new Review(createCustomer(), "Test food!", 2);
+
+        assertFalse(review.isPinned());
+    }
+
+    // Test that the setPinned works correctly
+    @Test
+    void testSetPinned() {
+        Review review = new Review(createCustomer(), "Test food!", 3);
+
+        review.setPinned(true);
+
+        assertTrue(review.isPinned());
+    }
+
+    // Checks that pinning a review does not change its timestamps (mainly updatedAt).
+    @Test
+    void testPinningDoesNotChangeUpdatedAt() {
+        Review review = new Review(createCustomer(), "Test food!", 2);
+        review.onCreate(); //manually call this as it will not be added to a db
+
+        LocalDateTime originalCreatedAt = review.getCreatedAt();
+        LocalDateTime originalUpdatedAt = review.getUpdatedAt();
+
+        review.setPinned(true);
+
+        assertEquals(originalCreatedAt, review.getCreatedAt());
+        assertEquals(originalUpdatedAt, review.getUpdatedAt());
+    }
 }
