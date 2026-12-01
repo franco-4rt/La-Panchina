@@ -88,6 +88,10 @@
                         <label for="phone" class="input-title">Phone Number</label>
                         <input type="tel" id="phone" name="phone" class="input-box" th:value="${user.phone}"
                             placeholder="555-123-4567" required>
+                        <p th:if="${user.phone == '604-555-0100'}"
+                            style="color: #d33e19; font-size: 0.8rem; margin: 0.25rem 0 0 0;">
+                            Placeholder phone number detected — please update with your real phone number.
+                        </p>
                     </div>
 
                     <!-- Contact Preference -->
@@ -133,7 +137,7 @@
                         <span th:if="${user.previousLoginAt == null}">No previous login recorded</span>
                     </p>
                 </div>
-                
+
                 <form th:action="@{/profile/password}" method="post">
                     <!-- Current Password -->
                     <div class="input-container">

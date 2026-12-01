@@ -60,8 +60,8 @@ public class GoogleOAuthController {
     // Google sends the user back with an auth code
     @GetMapping("/login/oauth2/code/google")
     public String handleGoogleCallback(@RequestParam("code") String code,
-                                       HttpSession session,
-                                       RedirectAttributes redirectAttributes) {
+            HttpSession session,
+            RedirectAttributes redirectAttributes) {
         try {
             // Exchange auth code first for Google access token
             HttpHeaders tokenHeaders = new HttpHeaders();
@@ -117,7 +117,8 @@ public class GoogleOAuthController {
             }
 
             if (user.isSuspended()) {
-                redirectAttributes.addFlashAttribute("errorMessage", "Your account has been suspended by an administrator.");
+                redirectAttributes.addFlashAttribute("errorMessage",
+                        "Your account has been suspended by an administrator.");
                 return "redirect:/login";
             }
 
@@ -130,7 +131,10 @@ public class GoogleOAuthController {
             if ("ADMIN".equalsIgnoreCase(user.getRole())) {
                 return "redirect:/admin";
             } else {
-                return "redirect:/";
+                redirectAttributes.addFlashAttribute("errorMessage",
+                        "Welcome, " + user.getName()
+                                + "! Please update your phone number below (currently set to a placeholder).");
+                return "redirect:/profile";
             }
 
         } catch (Exception e) {
