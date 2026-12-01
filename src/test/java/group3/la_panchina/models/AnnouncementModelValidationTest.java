@@ -4,6 +4,7 @@ import java.util.Set;
 
 import org.junit.jupiter.api.AfterAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.BeforeAll;
@@ -68,7 +69,7 @@ class AnnouncementModelValidationTest {
 
     @Test
     void maxCharMessageAllowed() {
-        assertTrue(violatesMessage(new AnnouncementModel("a".repeat(280))));
+        assertFalse(violatesMessage(new AnnouncementModel("a".repeat(280))));
     } 
 
     @Test 
