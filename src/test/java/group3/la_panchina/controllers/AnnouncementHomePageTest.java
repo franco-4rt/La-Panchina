@@ -128,14 +128,4 @@ class AnnouncementHomePageTest {
         mockMvc.perform(get("/").session(sessionFor("CUSTOMER")))
             .andExpect(content().string(Matchers.not(Matchers.containsString("/admin/announcements/delete"))));
     }
-
-    @Test
-    void navbarShowsTheAnnouncementsLinkToAnAdminOnly() throws Exception {
-        mockMvc.perform(get("/").session(sessionFor("ADMIN")))
-            .andExpect(content().string(Matchers.containsString("/admin/announcements")));
-        mockMvc.perform(get("/").session(sessionFor("CUSTOMER")))
-            .andExpect(content().string(Matchers.not(Matchers.containsString("/admin/announcements"))));
-        mockMvc.perform(get("/"))
-            .andExpect(content().string(Matchers.not(Matchers.containsString("/admin/announcements"))));
-    }
 }

@@ -73,8 +73,8 @@
                     </li>
 
                     <!-- Login as admin -->
-                    <li th:if="${session.session_user != null and session.session_user.role == 'ADMIN'}">
-                        <a th:href="@{/admin}" href="/admin" class="nav-link">Admin Dashboard</a>
+                    <li th:if="${session.session_user != null and session.session_user.role == 'CUSTOMER'}">
+                        <a th:href="@{/profile}" href="/profile" class="nav-link" th:text="'My Profile'"></a>
                     </li>
 
                     <!-- Logout -->
